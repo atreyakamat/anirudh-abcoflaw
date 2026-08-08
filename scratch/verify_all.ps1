@@ -18,17 +18,21 @@ Write-Host "   Readiness Probe: $($ready.status) | DB: $($ready.database)" -Fore
 $version = Invoke-RestMethod -Uri "http://localhost:3001/api/v1/health/version" -Method Get
 Write-Host "   Version Metadata: $($version.name) v$($version.version) ($($version.environment))" -ForegroundColor Green
 
-# 2. Public Visitor Booking Flow (Dynamic Time Slot)
+# 2. Public Visitor Booking Flow (Dynamic Date and Time Slot)
 Write-Host "`n2. Executing Public Visitor Booking Flow..." -ForegroundColor Yellow
 $rand = Get-Random -Minimum 1000 -Maximum 9999
+$day = Get-Random -Minimum 10 -Maximum 28
+$hour = Get-Random -Minimum 9 -Maximum 17
+$timeStr = "{0}:00" -f $hour
+
 $bookingPayload = @{
     firstName = "Visual"
     lastName = "Verification"
     email = "visual$rand@example.com"
     phone = "+91987654$rand"
     practiceArea = "Corporate Law"
-    preferredDate = "2026-08-20"
-    preferredTime = "15:00"
+    preferredDate = "2026-08-$day"
+    preferredTime = $timeStr
     description = "Need corporate contract consultation"
 } | ConvertTo-Json
 
