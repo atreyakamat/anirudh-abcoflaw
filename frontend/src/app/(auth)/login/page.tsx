@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { Scale, Loader2 } from 'lucide-react';
 
@@ -10,6 +10,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // Until React hydrates, a native form submit would put the credentials in the URL (GET). Keep submit disabled until then.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const { loginWithGoogle, login } = useAuth();
 
   const handleStaticLogin = async (e: React.FormEvent) => {
@@ -71,7 +74,7 @@ export default function LoginPage() {
           </div>
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || !hydrated}
             className="w-full py-2.5 bg-foreground text-background rounded-full text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center mt-8"
           >
             {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Continue'}
