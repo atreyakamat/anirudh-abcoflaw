@@ -19,7 +19,8 @@ export default function DashboardPage() {
     queryKey: ['system-health-dashboard'],
     queryFn: async () => {
       const res = await fetch('/api/v1/health');
-      return res.json();
+      const body = await res.json();
+      return body?.data ?? body;
     },
     refetchInterval: 30000,
   });
@@ -49,32 +50,32 @@ export default function DashboardPage() {
   const pendingPaymentCount = stats?.pendingPayments?.count || 0;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
+    <div className="space-y-6 md:space-y-8 animate-in fade-in duration-300">
       {/* Header & Quick Action Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Executive Operational Command Center</h1>
-          <p className="text-sm text-muted-foreground mt-1">Real-time consultation, revenue, automation health, and system telemetry</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight"><span className="sm:hidden">Today</span><span className="hidden sm:inline">Executive Operational Command Center</span></h1>
+          <p className="text-sm text-muted-foreground mt-1 hidden sm:block">Real-time consultation, revenue, automation health, and system telemetry</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
           <Link
             href="/book"
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+            className="inline-flex min-h-11 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
           >
             <Plus className="w-4 h-4" />
             <span>New Booking</span>
           </Link>
           <Link
             href="/blogs/new"
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border bg-card hover:bg-accent transition-colors shadow-xs"
+            className="inline-flex min-h-11 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border bg-card hover:bg-accent transition-colors shadow-xs"
           >
             <BookOpen className="w-4 h-4 text-pink-500" />
             <span>Write Article</span>
           </Link>
           <Link
             href="/automations"
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border bg-card hover:bg-accent transition-colors shadow-xs"
+            className="inline-flex min-h-11 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border bg-card hover:bg-accent transition-colors shadow-xs"
           >
             <Zap className="w-4 h-4 text-indigo-500" />
             <span>Outbox</span>
@@ -84,7 +85,7 @@ export default function DashboardPage() {
 
       {/* System Telemetry & Health Status Banner */}
       <Card className="border-border/60 bg-muted/20 shadow-xs">
-        <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <CardContent className="p-4 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-3 sm:gap-4 text-xs">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
             <span className="font-semibold text-foreground">System Health:</span>
@@ -111,23 +112,18 @@ export default function DashboardPage() {
             <span className="font-mono text-muted-foreground">v{healthData?.version || '1.0.0'}</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 text-emerald-500" />
-            <span className="font-semibold text-foreground">Backup Status:</span>
-            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Verified Restorable</span>
-          </div>
         </CardContent>
       </Card>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <Card className="border-border/50 shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Today&apos;s Appointments</CardTitle>
             <CalendarDays className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{stats?.todayAppointments || 0}</div>
+            <div className="text-2xl sm:text-3xl font-bold">{stats?.todayAppointments || 0}</div>
             <p className="text-xs text-muted-foreground mt-1">Consultation slots today</p>
           </CardContent>
         </Card>
@@ -138,7 +134,7 @@ export default function DashboardPage() {
             <Users className="w-4 h-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{stats?.totalClients || 0}</div>
+            <div className="text-2xl sm:text-3xl font-bold">{stats?.totalClients || 0}</div>
             <p className="text-xs text-muted-foreground mt-1">Active client records</p>
           </CardContent>
         </Card>
@@ -149,7 +145,7 @@ export default function DashboardPage() {
             <CreditCard className="w-4 h-4 text-amber-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{formatCurrency(stats?.totalRevenue || 0)}</div>
+            <div className="text-2xl sm:text-3xl font-bold">{formatCurrency(stats?.totalRevenue || 0)}</div>
             <p className="text-xs text-muted-foreground mt-1">Processed consultations</p>
           </CardContent>
         </Card>
@@ -160,7 +156,7 @@ export default function DashboardPage() {
             <Clock className="w-4 h-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{stats?.pendingPayments?.count || 0}</div>
+            <div className="text-2xl sm:text-3xl font-bold">{stats?.pendingPayments?.count || 0}</div>
             <p className="text-xs text-muted-foreground mt-1">{formatCurrency(stats?.pendingPayments?.total || 0)} outstanding</p>
           </CardContent>
         </Card>
@@ -179,7 +175,7 @@ export default function DashboardPage() {
             </span>
           </CardHeader>
           <CardContent className="space-y-3 pt-2">
-            <div className="flex items-center justify-between p-3 rounded-lg border bg-card text-sm">
+            <div className="flex items-center justify-between gap-3 p-3 min-h-14 rounded-lg border bg-card text-sm">
               <div className="space-y-0.5">
                 <p className="font-semibold">Unconfirmed Consultations</p>
                 <p className="text-xs text-muted-foreground">{pendingConfirmationCount} bookings pending advocate confirmation</p>
@@ -189,7 +185,7 @@ export default function DashboardPage() {
               </Link>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-lg border bg-card text-sm">
+            <div className="flex items-center justify-between gap-3 p-3 min-h-14 rounded-lg border bg-card text-sm">
               <div className="space-y-0.5">
                 <p className="font-semibold">Outstanding Client Invoices</p>
                 <p className="text-xs text-muted-foreground">{pendingPaymentCount} invoices totaling {formatCurrency(stats?.pendingPayments?.total || 0)}</p>
@@ -199,7 +195,7 @@ export default function DashboardPage() {
               </Link>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-lg border bg-card text-sm">
+            <div className="flex items-center justify-between gap-3 p-3 min-h-14 rounded-lg border bg-card text-sm">
               <div className="space-y-0.5">
                 <p className="font-semibold">Automation Webhook Outbox</p>
                 <p className="text-xs text-muted-foreground">n8n webhook dispatch & outbox events status</p>

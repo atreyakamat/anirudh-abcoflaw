@@ -5,6 +5,8 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
+import { InstallBanner } from '@/components/pwa/install-banner';
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
   const { isLoading } = useAuth();
@@ -23,8 +25,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="lg:pl-64">
         <Topbar onMenuClick={() => setSidebarOpen(true)} />
-        <main className="p-4 md:p-6 lg:p-8">{children}</main>
+        <InstallBanner />
+        <main className="p-4 pb-28 md:p-6 md:pb-28 lg:p-8">{children}</main>
       </div>
+      <MobileTabBar onMoreClick={() => setSidebarOpen(true)} />
     </div>
   );
 }

@@ -82,10 +82,12 @@ export function Topbar({ onMenuClick }: TopbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 bg-card border-b flex items-center px-4 md:px-6 gap-4">
-        <button onClick={onMenuClick} className="lg:hidden p-2 hover:bg-accent rounded-lg">
+      <header className="sticky top-0 z-30 min-h-14 md:min-h-16 bg-card border-b flex items-center px-4 md:px-6 gap-2 md:gap-4 pt-safe">
+        <button onClick={onMenuClick} aria-label="Open menu" className="lg:hidden -ml-2 flex h-11 w-11 items-center justify-center hover:bg-accent rounded-lg">
           <Menu className="w-5 h-5" />
         </button>
+
+        <span className="font-serif text-base font-semibold md:hidden">AB &amp; Co. Legal</span>
 
         <div className="flex-1 max-w-md hidden md:block">
           <button
@@ -104,16 +106,17 @@ export function Topbar({ onMenuClick }: TopbarProps) {
 
         <div className="flex items-center gap-2 ml-auto">
           {/* Pomodoro Focus Timer */}
-          <PomodoroTimer />
+          <div className="hidden md:block"><PomodoroTimer /></div>
 
           {/* Camera Popover Widget */}
-          <CameraWidget />
+          <div className="hidden md:block"><CameraWidget /></div>
 
           {/* Notification Bell Dropdown Button */}
           <div className="relative">
             <button
               onClick={() => setNotifOpen(!notifOpen)}
-              className="p-2 hover:bg-accent rounded-lg text-muted-foreground hover:text-foreground transition-colors relative"
+              aria-label="Notifications"
+              className="flex h-11 w-11 items-center justify-center hover:bg-accent rounded-lg text-muted-foreground hover:text-foreground transition-colors relative"
               title="Notifications Center"
             >
               <Bell className="w-5 h-5" />
@@ -125,7 +128,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
             {/* Notification Dropdown Panel */}
             {notifOpen && (
               <div
-                className="absolute right-0 mt-2 w-80 sm:w-96 bg-card border rounded-xl shadow-2xl z-50 p-4 space-y-3 animate-in zoom-in-95"
+                className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto mt-2 sm:w-96 bg-card border rounded-xl shadow-2xl z-50 p-4 space-y-3 animate-in zoom-in-95"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between border-b pb-2">
@@ -187,7 +190,8 @@ export function Topbar({ onMenuClick }: TopbarProps) {
           {mounted && (
             <button
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              className="p-2 hover:bg-accent rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Toggle theme"
+              className="flex h-11 w-11 items-center justify-center hover:bg-accent rounded-lg text-muted-foreground hover:text-foreground transition-colors"
               title="Toggle theme"
             >
               {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}

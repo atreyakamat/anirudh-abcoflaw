@@ -48,7 +48,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               <Scale className="w-6 h-6" />
               <span>Law CRM</span>
             </Link>
-            <button onClick={onClose} className="lg:hidden p-1 hover:bg-accent rounded">
+            <button onClick={onClose} aria-label="Close menu" className="lg:hidden flex h-11 w-11 items-center justify-center hover:bg-accent rounded">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -62,7 +62,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                   href={item.href}
                   onClick={onClose}
                   className={cn(
-                    'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                    'flex min-h-11 items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                     isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                   )}
                 >
@@ -73,7 +73,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             })}
           </nav>
 
-          <div className="p-3 border-t">
+          <div className="p-3 border-t pb-safe">
             <div className="px-3 py-2 text-sm">
               <p className="font-medium">{user?.firstName} {user?.lastName}</p>
               <p className="text-muted-foreground text-xs">{user?.role}</p>

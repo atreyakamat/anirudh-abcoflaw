@@ -23,8 +23,8 @@ export default function ClientsPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Clients Directory</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage client records, history, and consultation accounts</p>
+        <h1 className="text-2xl font-bold tracking-tight">Clients</h1>
+        <p className="text-sm text-muted-foreground mt-0.5 hidden sm:block">Manage client records, history, and consultation accounts</p>
       </div>
 
       <div className="relative max-w-md">
@@ -34,7 +34,7 @@ export default function ClientsPage() {
           placeholder="Search clients by name, email, or phone..."
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          className="w-full pl-10 pr-4 py-2 text-sm border rounded-lg bg-background"
+          className="w-full min-h-11 pl-10 pr-4 py-2 text-sm border rounded-lg bg-background"
         />
       </div>
 
@@ -47,7 +47,25 @@ export default function ClientsPage() {
           actionHref="/book"
         />
       ) : (
-        <div className="border rounded-xl overflow-hidden bg-card shadow-xs">
+        <>
+        <ul className="space-y-3 md:hidden" aria-label="Clients">
+          {isLoading ? [...Array(4)].map((_, i) => <li key={i} className="h-20 rounded-xl bg-muted/60 animate-pulse" />) :
+          data?.items?.map((client) => (
+            <li key={client.id}>
+              <Link href={`/clients/${client.id}`} className="flex min-h-16 items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs active:bg-accent">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{client.firstName} {client.lastName}</p>
+                  <p className="truncate text-sm text-muted-foreground">{client.phone || client.email}</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{client._count?.appointments || 0} bookings</span>
+              </Link>
+              {client.phone && (
+                <a href={`tel:${client.phone}`} className="sr-only focus:not-sr-only focus:block focus:px-4 focus:py-2 focus:text-sm">Call {client.firstName}</a>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block border rounded-xl overflow-hidden bg-card shadow-xs">
           <table className="w-full text-sm">
             <thead className="bg-muted">
               <tr>
@@ -77,14 +95,15 @@ export default function ClientsPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {data && data.totalPages > 1 && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground">Page {page} of {data.totalPages}</p>
           <div className="flex gap-2">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={!data.hasPreviousPage} className="px-3 py-1 text-sm border rounded disabled:opacity-50 font-medium">Previous</button>
-            <button onClick={() => setPage((p) => p + 1)} disabled={!data.hasNextPage} className="px-3 py-1 text-sm border rounded disabled:opacity-50 font-medium">Next</button>
+            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={!data.hasPreviousPage} className="min-h-11 px-4 text-sm border rounded-lg disabled:opacity-50 font-medium">Previous</button>
+            <button onClick={() => setPage((p) => p + 1)} disabled={!data.hasNextPage} className="min-h-11 px-4 text-sm border rounded-lg disabled:opacity-50 font-medium">Next</button>
           </div>
         </div>
       )}
