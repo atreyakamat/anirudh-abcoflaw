@@ -1,9 +1,10 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Lato, EB_Garamond } from 'next/font/google';
 import { ThemeProvider } from 'next-themes';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import { Toaster } from 'sonner';
+import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
 import './globals.css';
 
 const lato = Lato({ 
@@ -20,7 +21,21 @@ const ebGaramond = EB_Garamond({
   display: 'swap',
 });
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+  ],
+};
+
 export const metadata: Metadata = {
+  applicationName: 'AB & Co. Legal',
+  appleWebApp: { capable: true, title: 'AB & Co.', statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
+  icons: { apple: '/icons/apple-touch-icon.png' },
   title: 'AB & Co. Legal | Advocate Anirudha Sinai Borkar | Goa',
   description: 'AB & Co. Legal is a boutique law practice in Porvorim, Goa led by Advocate Anirudha Sinai Borkar, specializing in Civil Litigation, Property Law, Corporate Contracts, and Family Law.',
   keywords: ['Lawyer Goa', 'Advocate Porvorim', 'Property Law Goa', 'Civil Litigation Goa', 'Anirudha Sinai Borkar', 'AB & Co Legal'],
@@ -74,6 +89,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </AuthProvider>
           </QueryProvider>
           <Toaster position="top-right" richColors />
+          <ServiceWorkerRegister />
         </ThemeProvider>
       </body>
     </html>
