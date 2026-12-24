@@ -84,3 +84,4 @@ backups/*.sql
 # Android shell build output
 mobile/dist/
 mobile/android/local.properties
+mobile/www/config.js

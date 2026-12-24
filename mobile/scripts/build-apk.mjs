@@ -1,6 +1,8 @@
 /**
  * Builds an installable APK.
- *   APP_URL=https://app.example.com npm run apk:debug     (debug-signed, for testing)
+ *   npm run apk:debug                       (asks for the server address on first launch)
+ *   DEFAULT_SERVER_URL=https://app.example.com npm run apk:debug   (prefills that address)
+ *   APP_URL=https://app.example.com npm run apk:debug              (pins the app to one server)
  *   APP_URL=... KEYSTORE=... KEYSTORE_PASSWORD=... KEY_ALIAS=... npm run apk:release
  * Requires JDK 21 (JAVA_HOME) and the Android SDK (ANDROID_HOME, default ~/Android/Sdk).
  */
@@ -24,13 +26,15 @@ if (variant === 'release' && !(process.env.KEYSTORE && process.env.KEYSTORE_PASS
   process.exit(1);
 }
 
-const env = { ...process.env, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: sdk };
+const env = { ...process.env, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: sdk, APK_VARIANT: variant };
 const run = (cmd, args, cwd = root) => {
   const result = spawnSync(cmd, args, { cwd, env, stdio: 'inherit' });
   if (result.status !== 0) process.exit(result.status ?? 1);
 };
 
 writeFileSync(join(android, 'local.properties'), `sdk.dir=${sdk}\n`);
+// Optional: prefill the server address on the first-launch screen (the user can still change it).
+writeFileSync(join(root, 'www', 'config.js'), `window.__DEFAULT_SERVER_URL__ = ${JSON.stringify(process.env.DEFAULT_SERVER_URL ?? '')};\n`);
 run('npx', ['cap', 'sync', 'android']);
 run('./gradlew', [variant === 'release' ? 'assembleRelease' : 'assembleDebug', '--no-daemon'], android);
 
