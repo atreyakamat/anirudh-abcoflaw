@@ -1,0 +1,19 @@
+{
+  "name": "@law-practice-crm/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android shell (Capacitor) for the AB & Co. Legal PWA",
+  "scripts": {
+    "icons": "node scripts/generate-android-icons.mjs",
+    "sync": "cap sync android",
+    "apk:debug": "node scripts/build-apk.mjs debug",
+    "apk:release": "node scripts/build-apk.mjs release"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/status-bar": "^7.0.0",
+    "@capacitor/splash-screen": "^7.0.0"
+  }
+}

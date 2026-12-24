@@ -81,3 +81,6 @@ backups/*.sql
 .roo/
 .trae/
 .windsurf/
+# Android shell build output
+mobile/dist/
+mobile/android/local.properties
