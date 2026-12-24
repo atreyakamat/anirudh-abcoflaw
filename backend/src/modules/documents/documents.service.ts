@@ -3,6 +3,7 @@ import { Document as PrismaDocument, DocumentType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import * as path from 'path';
 import * as fs from 'fs/promises';
+import { createReadStream, ReadStream } from 'fs';
 
 const ALLOWED_MIME: Record<string, DocumentType> = {
   'application/pdf': DocumentType.PDF,
@@ -33,6 +34,33 @@ function sanitiseFilename(originalName: string): string {
   const base = path.basename(originalName, ext);
   const safeBase = base.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100);
   return `${safeBase}${ext}`;
+}
+
+/** True when the file's leading bytes match the type the client claimed (mimetype headers are spoofable). */
+export function matchesDeclaredType(buffer: Buffer, type: DocumentType): boolean {
+  const startsWith = (...bytes: number[]) => bytes.every((byte, i) => buffer[i] === byte);
+  switch (type) {
+    case DocumentType.PDF:
+      return startsWith(0x25, 0x50, 0x44, 0x46); // %PDF
+    case DocumentType.PNG:
+      return startsWith(0x89, 0x50, 0x4e, 0x47);
+    case DocumentType.JPG:
+      return startsWith(0xff, 0xd8, 0xff);
+    case DocumentType.DOCX:
+      return startsWith(0x50, 0x4b, 0x03, 0x04); // zip container
+    default:
+      return false;
+  }
+}
+
+/** Resolves a stored path and refuses anything outside the upload directory. */
+export function resolveInsideUploads(storedPath: string, uploadDir = UPLOAD_DIR): string {
+  const root = path.resolve(uploadDir);
+  const resolved = path.resolve(storedPath);
+  if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+    throw new NotFoundException('Document file not found');
+  }
+  return resolved;
 }
 
 @Injectable()
@@ -73,6 +101,10 @@ export class DocumentsService {
       );
     }
 
+    if (!matchesDeclaredType(file.buffer, docType)) {
+      throw new BadRequestException('File content does not match its declared type');
+    }
+
     // Sanitise both the directory segment and the filename to prevent
     // path traversal attacks. clientId comes from a validated JWT, but we
     // sanitise defensively since the value ultimately controls a filesystem path.
@@ -98,6 +130,17 @@ export class DocumentsService {
         documentType: docType,
       },
     });
+  }
+
+  async openForDownload(id: string): Promise<{ doc: PrismaDocument; stream: ReadStream }> {
+    const doc = await this.findOne(id);
+    const fullPath = resolveInsideUploads(doc.filePath);
+    try {
+      await fs.access(fullPath);
+    } catch {
+      throw new NotFoundException('Document file not found');
+    }
+    return { doc, stream: createReadStream(fullPath) };
   }
 
   async softDelete(id: string): Promise<void> {

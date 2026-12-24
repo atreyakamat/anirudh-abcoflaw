@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Delete, Param, Query, UseGuards, UploadedFile, UseInterceptors, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Query, UseGuards, UploadedFile, UseInterceptors, HttpCode, HttpStatus, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { DocumentsService } from './documents.service.js';
@@ -6,7 +7,6 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard.js';
 import { UserRole } from '@prisma/client';
 import { Public } from '../../common/decorators/public.decorator.js';
-import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
 @ApiTags('Documents')
 @Controller('documents')
@@ -31,6 +31,21 @@ export class DocumentsController {
     return this.documentsService.findOne(id);
   }
 
+  @Get(':id/download')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.LAWYER, UserRole.RECEPTIONIST)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Download a document (authenticated, always as an attachment)' })
+  async download(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const { doc, stream } = await this.documentsService.openForDownload(id);
+    res.set({
+      'Content-Type': doc.mimeType,
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(doc.originalName)}`,
+      'Cache-Control': 'private, no-store',
+    });
+    return new StreamableFile(stream);
+  }
+
   @Post('upload')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.LAWYER, UserRole.RECEPTIONIST)
@@ -43,9 +58,9 @@ export class DocumentsController {
     @UploadedFile() file: Express.Multer.File,
     @Query('clientId') clientId?: string,
     @Query('appointmentId') appointmentId?: string,
-    @CurrentUser('id') userId?: string,
   ) {
-    return this.documentsService.upload(file, clientId, appointmentId, userId);
+    // Document.userId references portal (client) accounts, so staff uploads must not set it.
+    return this.documentsService.upload(file, clientId, appointmentId, undefined);
   }
 
   @Public()
