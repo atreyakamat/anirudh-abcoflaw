@@ -14,6 +14,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     // Use NestJS structured logger; suppress raw process.stdout console.log
     bufferLogs: true,
+    // Meta signs the raw request body; keep it available for signature verification.
+    rawBody: true,
   });
 
   const configService = app.get(ConfigService);

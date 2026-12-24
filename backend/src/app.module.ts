@@ -19,6 +19,7 @@ import { SettingsModule } from './modules/settings/settings.module.js';
 import { ChatbotModule } from './modules/chatbot/chatbot.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
+import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
 import { PortalModule } from './modules/portal/portal.module.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AutomationsModule } from './modules/automations/automations.module.js';
@@ -72,6 +73,7 @@ import { HealthModule } from './health/health.module.js';
     ChatbotModule,
     SearchModule,
     WebhooksModule,
+    WhatsAppModule,
     PortalModule,
     AutomationsModule,
     HealthModule,
