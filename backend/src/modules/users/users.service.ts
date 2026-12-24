@@ -4,13 +4,20 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { PaginationDto, PaginatedResultDto, SortableDto, FilterableDto } from '../../common/dto/pagination.dto.js';
 import * as bcrypt from 'bcrypt';
 
+/** A user as exposed over the API: never includes the password hash. */
+export type PublicUser = Omit<User, 'password'>;
+
+export function toPublicUser({ password: _password, ...user }: User): PublicUser {
+  return user;
+}
+
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
   async findAll(
     pagination: PaginationDto & SortableDto & FilterableDto,
-  ): Promise<PaginatedResultDto<User>> {
+  ): Promise<PaginatedResultDto<PublicUser>> {
     const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc', search } = pagination;
 
     const where: any = {
@@ -36,10 +43,10 @@ export class UsersService {
       this.prisma.user.count({ where }),
     ]);
 
-    return new PaginatedResultDto(items, total, page, limit);
+    return new PaginatedResultDto(items.map(toPublicUser), total, page, limit);
   }
 
-  async findOne(id: string): Promise<User> {
+  private async findActive(id: string): Promise<User> {
     const user = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
     });
@@ -49,6 +56,10 @@ export class UsersService {
     }
 
     return user;
+  }
+
+  async findOne(id: string): Promise<PublicUser> {
+    return toPublicUser(await this.findActive(id));
   }
 
   async findByEmail(email: string): Promise<User | null> {
@@ -64,15 +75,16 @@ export class UsersService {
     firstName: string;
     lastName: string;
     role: UserRole;
-  }): Promise<User> {
+  }): Promise<PublicUser> {
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
-    return this.prisma.user.create({
+    const user = await this.prisma.user.create({
       data: {
         ...data,
         password: hashedPassword,
       },
     });
+    return toPublicUser(user);
   }
 
   async update(
@@ -84,30 +96,36 @@ export class UsersService {
       role: UserRole;
       isActive: boolean;
     }>,
-  ): Promise<User> {
-    await this.findOne(id); // Verify exists
+  ): Promise<PublicUser> {
+    await this.findActive(id); // Verify exists
 
-    return this.prisma.user.update({
+    const user = await this.prisma.user.update({
       where: { id },
       data,
     });
+    if (data.isActive === false) {
+      // Deactivating an account must also end its sessions.
+      await this.prisma.refreshToken.updateMany({ where: { userId: id }, data: { isRevoked: true } });
+    }
+    return toPublicUser(user);
   }
 
   async updatePassword(id: string, newPassword: string): Promise<void> {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    await this.prisma.user.update({
-      where: { id },
-      data: { password: hashedPassword },
-    });
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id }, data: { password: hashedPassword } }),
+      // A reset must end every existing session for that account.
+      this.prisma.refreshToken.updateMany({ where: { userId: id }, data: { isRevoked: true } }),
+    ]);
   }
 
   async softDelete(id: string): Promise<void> {
-    await this.findOne(id);
+    await this.findActive(id);
 
-    await this.prisma.user.update({
-      where: { id },
-      data: { deletedAt: new Date() },
-    });
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } }),
+      this.prisma.refreshToken.updateMany({ where: { userId: id }, data: { isRevoked: true } }),
+    ]);
   }
 }
