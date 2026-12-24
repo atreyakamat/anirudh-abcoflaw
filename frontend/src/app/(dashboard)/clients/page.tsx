@@ -4,13 +4,15 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Search, Users } from 'lucide-react';
+import { Plus, Search, Users } from 'lucide-react';
+import { ClientFormDialog } from '@/components/clients/client-form-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import type { Client, PaginatedResult } from '@/types';
 
 export default function ClientsPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [adding, setAdding] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['clients', search, page],
@@ -22,10 +24,16 @@ export default function ClientsPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Clients</h1>
-        <p className="text-sm text-muted-foreground mt-0.5 hidden sm:block">Manage client records, history, and consultation accounts</p>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Clients</h1>
+          <p className="text-sm text-muted-foreground mt-0.5 hidden sm:block">Manage client records, history, and consultation accounts</p>
+        </div>
+        <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+          <Plus className="h-4 w-4" aria-hidden="true" /> Add<span className="hidden sm:inline"> client</span>
+        </button>
       </div>
+      <ClientFormDialog open={adding} onClose={() => setAdding(false)} />
 
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -43,8 +51,8 @@ export default function ClientsPage() {
           icon={Users}
           title="No Clients Found"
           description="There are no client records matching your query."
-          actionLabel="Add Consultation Booking"
-          actionHref="/book"
+          actionLabel="Add client"
+          onActionClick={() => setAdding(true)}
         />
       ) : (
         <>

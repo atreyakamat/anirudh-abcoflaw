@@ -58,7 +58,7 @@ export default function RecordPaymentPage() {
     },
     onSuccess: () => {
       toast.success('Payment recorded successfully!');
-      router.push('/dashboard/payments');
+      router.push('/payments');
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.message || 'Failed to record payment');
@@ -75,7 +75,7 @@ export default function RecordPaymentPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/dashboard/payments" className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+          <Link href="/payments" className="p-2 hover:bg-slate-100 rounded-full transition-colors">
             <ArrowLeft className="w-5 h-5 text-slate-600" />
           </Link>
           <h1 className="text-2xl font-bold font-serif text-slate-900 flex items-center gap-2">
@@ -179,7 +179,7 @@ export default function RecordPaymentPage() {
 
           <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
             <Link 
-              href="/dashboard/payments"
+              href="/payments"
               className="px-6 py-3 text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
             >
               Cancel

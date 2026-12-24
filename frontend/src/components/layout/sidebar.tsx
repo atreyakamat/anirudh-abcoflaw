@@ -7,22 +7,27 @@ import { cn } from '@/lib/utils';
 import {
   LayoutDashboard, CalendarDays, Users, FileText, HelpCircle,
   CreditCard, Bell, BarChart3, ClipboardList, Settings, LogOut,
-  Scale, X, Bot,
+  Scale, X, Bot, FolderOpen, UserCog,
 } from 'lucide-react';
 
-const navItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/appointments', label: 'Appointments', icon: CalendarDays },
-  { href: '/clients', label: 'Clients', icon: Users },
-  { href: '/automations', label: 'Automations', icon: Bot },
-  { href: '/blogs', label: 'Blogs', icon: FileText },
-  { href: '/faqs', label: 'FAQs', icon: HelpCircle },
-  { href: '/payments', label: 'Payments', icon: CreditCard },
-  { href: '/calendar', label: 'Calendar', icon: CalendarDays },
-  { href: '/notifications', label: 'Notifications', icon: Bell },
-  { href: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/audit-logs', label: 'Audit Logs', icon: ClipboardList },
-  { href: '/settings', label: 'Settings', icon: Settings },
+type Role = 'ADMIN' | 'LAWYER' | 'RECEPTIONIST';
+const ALL: Role[] = ['ADMIN', 'LAWYER', 'RECEPTIONIST'];
+
+const navItems: { href: string; label: string; icon: typeof LayoutDashboard; roles: Role[] }[] = [
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ALL },
+  { href: '/appointments', label: 'Appointments', icon: CalendarDays, roles: ALL },
+  { href: '/calendar', label: 'Calendar', icon: CalendarDays, roles: ALL },
+  { href: '/clients', label: 'Clients', icon: Users, roles: ALL },
+  { href: '/documents', label: 'Documents', icon: FolderOpen, roles: ALL },
+  { href: '/payments', label: 'Payments', icon: CreditCard, roles: ALL },
+  { href: '/notifications', label: 'Notifications', icon: Bell, roles: ALL },
+  { href: '/blogs', label: 'Blogs', icon: FileText, roles: ALL },
+  { href: '/faqs', label: 'FAQs', icon: HelpCircle, roles: ALL },
+  { href: '/analytics', label: 'Analytics', icon: BarChart3, roles: ['ADMIN', 'LAWYER'] },
+  { href: '/staff', label: 'Staff', icon: UserCog, roles: ['ADMIN'] },
+  { href: '/automations', label: 'Automations', icon: Bot, roles: ['ADMIN'] },
+  { href: '/audit-logs', label: 'Audit Logs', icon: ClipboardList, roles: ['ADMIN'] },
+  { href: '/settings', label: 'Settings', icon: Settings, roles: ['ADMIN'] },
 ];
 
 interface SidebarProps {
@@ -54,7 +59,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           </div>
 
           <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-            {navItems.map((item) => {
+            {navItems.filter((item) => !user || item.roles.includes(user.role)).map((item) => {
               const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
               return (
                 <Link

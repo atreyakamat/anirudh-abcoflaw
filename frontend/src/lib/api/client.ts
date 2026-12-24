@@ -82,11 +82,12 @@ export const api = {
     get: (id: string) => apiClient.get(`/appointments/${id}`),
     create: (data: any) => apiClient.post('/appointments', data),
     update: (id: string, data: any) => apiClient.put(`/appointments/${id}`, data),
-    updateStatus: (id: string, data: { status: string; reason?: string }) => apiClient.post(`/appointments/${id}/status`, data),
-    confirm: (id: string, reason?: string) => apiClient.post(`/appointments/${id}/confirm`, { reason }),
-    reject: (id: string, reason?: string) => apiClient.post(`/appointments/${id}/reject`, { reason }),
-    cancel: (id: string, reason?: string) => apiClient.post(`/appointments/${id}/cancel`, { reason }),
-    complete: (id: string) => apiClient.post(`/appointments/${id}/complete`),
+    // The backend exposes a single status endpoint (PUT /:id/status) that enforces the allowed transitions.
+    updateStatus: (id: string, data: { status: string; reason?: string }) => apiClient.put(`/appointments/${id}/status`, data),
+    confirm: (id: string, reason?: string) => apiClient.put(`/appointments/${id}/status`, { status: 'CONFIRMED', reason }),
+    reject: (id: string, reason?: string) => apiClient.put(`/appointments/${id}/status`, { status: 'REJECTED', reason }),
+    cancel: (id: string, reason?: string) => apiClient.put(`/appointments/${id}/status`, { status: 'CANCELLED', reason }),
+    complete: (id: string) => apiClient.put(`/appointments/${id}/status`, { status: 'COMPLETED' }),
     addNote: (id: string, content: string) => apiClient.post(`/appointments/${id}/notes`, { content }),
     today: () => apiClient.get('/appointments/today'),
     upcoming: (limit?: number) => apiClient.get('/appointments/upcoming', { params: { limit } }),
@@ -98,6 +99,7 @@ export const api = {
     create: (data: any) => apiClient.post('/clients', data),
     update: (id: string, data: any) => apiClient.put(`/clients/${id}`, data),
     timeline: (id: string) => apiClient.get(`/clients/timeline/${id}`),
+    remove: (id: string) => apiClient.delete(`/clients/${id}`),
   },
   blogs: {
     list: (params?: any) => apiClient.get('/blogs', { params }),
@@ -150,7 +152,23 @@ export const api = {
     getAppointments: (startDate: string, endDate: string) => apiClient.get('/calendar/appointments', { params: { startDate, endDate } }),
     getSlots: (date: string) => apiClient.get('/calendar/slots', { params: { date } }),
   },
+  users: {
+    list: (params?: any) => apiClient.get('/users', { params }),
+    create: (data: { email: string; username: string; password: string; firstName: string; lastName: string; role: string }) =>
+      apiClient.post('/users', data),
+    update: (id: string, data: { email?: string; firstName?: string; lastName?: string; role?: string; isActive?: boolean }) =>
+      apiClient.put(`/users/${id}`, data),
+    resetPassword: (id: string, newPassword: string) => apiClient.put(`/users/${id}/password`, { newPassword }),
+  },
   documents: {
+    list: (params?: { clientId?: string; appointmentId?: string }) => apiClient.get('/documents', { params }),
+    upload: (file: File, params?: { clientId?: string; appointmentId?: string }) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return uploadClient.post('/documents/upload', formData, { params, headers: { 'Content-Type': 'multipart/form-data' } });
+    },
+    remove: (id: string) => apiClient.delete(`/documents/${id}`),
+    downloadUrl: (id: string) => `${baseURL}/documents/${id}/download`,
     uploadPublic: (file: File) => {
       const formData = new FormData();
       formData.append('file', file);

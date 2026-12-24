@@ -136,6 +136,8 @@ export interface Document {
   fileSize: number;
   mimeType: string;
   documentType: 'PDF' | 'DOCX' | 'JPG' | 'PNG';
+  clientId?: string | null;
+  appointmentId?: string | null;
   uploadedAt: string;
 }
 

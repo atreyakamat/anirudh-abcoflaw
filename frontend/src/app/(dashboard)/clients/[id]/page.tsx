@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { formatDate, formatTime, getStatusColor, getStatusLabel, formatCurrency } from '@/lib/utils';
 import { ArrowLeft, Phone, Mail, Calendar, DollarSign, FileText, StickyNote, Activity } from 'lucide-react';
+import { ClientFormDialog } from '@/components/clients/client-form-dialog';
 import { ClientTimeline } from '@/components/portal/client-timeline';
 import { ActivityFeed, ActivityItem } from '@/components/ui/activity-feed';
 import { useState } from 'react';
@@ -16,6 +17,7 @@ type MatterTab = 'timeline' | 'appointments' | 'documents' | 'payments' | 'notes
 export default function ClientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [activeTab, setActiveTab] = useState<MatterTab>('timeline');
+  const [editing, setEditing] = useState(false);
 
   const { data: client, isLoading } = useQuery({
     queryKey: ['client', id],
@@ -67,6 +69,8 @@ export default function ClientDetailPage() {
         <ArrowLeft className="w-4 h-4" /> Back to clients directory
       </Link>
 
+      <ClientFormDialog open={editing} client={client} onClose={() => setEditing(false)} />
+
       {/* Client Header Info Banner */}
       <div className="bg-card border rounded-xl p-6 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
@@ -83,10 +87,11 @@ export default function ClientDetailPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setEditing(true)} className="min-h-11 px-3.5 py-2 border rounded-lg text-xs font-semibold hover:bg-accent shadow-2xs">Edit</button>
           <a
             href={`tel:${client.phone}`}
-            className="px-3.5 py-2 border rounded-lg text-xs font-semibold hover:bg-accent flex items-center gap-1.5 shadow-2xs"
+            className="min-h-11 px-3.5 py-2 border rounded-lg text-xs font-semibold hover:bg-accent flex items-center gap-1.5 shadow-2xs"
           >
             <Phone className="w-3.5 h-3.5 text-emerald-600" /> Call Client
           </a>
@@ -162,7 +167,7 @@ export default function ClientDetailPage() {
             <p className="text-sm text-muted-foreground py-4">No appointments recorded for this client.</p>
           ) : (
             appointments.map((apt) => (
-              <div key={apt.id} className="flex items-center justify-between p-3 rounded-lg border bg-background hover:bg-accent/40 text-sm">
+              <Link key={apt.id} href={`/appointments/${apt.id}`} className="flex min-h-14 items-center justify-between gap-3 p-3 rounded-lg border bg-background hover:bg-accent/40 text-sm">
                 <div>
                   <p className="font-semibold">{formatDate(apt.preferredDate)} at {formatTime(apt.preferredTime)}</p>
                   <p className="text-xs text-muted-foreground max-w-md truncate">{apt.description}</p>
@@ -170,7 +175,7 @@ export default function ClientDetailPage() {
                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(apt.status)}`}>
                   {getStatusLabel(apt.status)}
                 </span>
-              </div>
+              </Link>
             ))
           )}
         </div>
