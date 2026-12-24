@@ -6,6 +6,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
 import { User, ClientPortalUser } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -216,6 +217,8 @@ export class AuthService {
       email: user.email,
       role: user.role,
       type: 'refresh' as const,
+      // Without a unique id, two logins in the same second yield identical tokens and trip RefreshToken.token's unique index.
+      jti: randomUUID(),
     };
 
     const [accessToken, refreshToken] = await Promise.all([
@@ -246,6 +249,7 @@ export class AuthService {
       email: client.email,
       role: 'CLIENT',
       type: 'refresh' as const,
+      jti: randomUUID(),
     };
 
     const [accessToken, refreshToken] = await Promise.all([

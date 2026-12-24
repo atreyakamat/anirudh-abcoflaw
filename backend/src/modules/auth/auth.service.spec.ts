@@ -99,6 +99,21 @@ describe('AuthService', () => {
     });
   });
 
+  describe('refresh token uniqueness', () => {
+    it('gives every refresh token its own jti so concurrent logins cannot collide', async () => {
+      const user = { id: 'u1', email: 'a@b.c', role: 'ADMIN' };
+      await service.generateTokens(user as any);
+      await service.generateTokens(user as any);
+
+      const refreshPayloads = jwtService.signAsync.mock.calls
+        .map(([payload]: [any]) => payload)
+        .filter((payload: any) => payload.type === 'refresh');
+      expect(refreshPayloads).toHaveLength(2);
+      expect(refreshPayloads[0].jti).toBeDefined();
+      expect(refreshPayloads[0].jti).not.toEqual(refreshPayloads[1].jti);
+    });
+  });
+
   describe('logout', () => {
     it('should revoke user refresh tokens on logout', async () => {
       await service.logout('user-1');
