@@ -79,6 +79,26 @@ describe('AppointmentsService', () => {
     });
   });
 
+  describe('checkConflicts', () => {
+    it('refuses a taken slot without naming the client who holds it', async () => {
+      mockPrismaService.appointment.findMany.mockResolvedValue([
+        { id: 'a1', preferredTime: '10:00', client: { firstName: 'Rahul', lastName: 'Gupta' } },
+      ]);
+
+      const error = await service.checkConflicts(new Date('2030-01-07'), '10:00', '10:00').catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.message).not.toMatch(/Rahul|Gupta/);
+    });
+
+    it('does not count rejected or cancelled bookings', async () => {
+      mockPrismaService.appointment.findMany.mockResolvedValue([]);
+      await service.checkConflicts(new Date('2030-01-07'), '10:00', '10:00');
+
+      const { where } = mockPrismaService.appointment.findMany.mock.calls[0][0];
+      expect(where.status.notIn).toEqual(expect.arrayContaining(['REJECTED', 'CANCELLED']));
+    });
+  });
+
   describe('updateStatus', () => {
     it('should throw BadRequestException on invalid status transition', async () => {
       const mockAppt = { id: 'a1', status: AppointmentStatus.PENDING_REVIEW };

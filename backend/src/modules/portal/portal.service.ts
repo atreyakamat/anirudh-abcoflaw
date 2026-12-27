@@ -1,12 +1,60 @@
 import {
   Injectable,
   UnauthorizedException,
+  BadRequestException,
   NotFoundException,
+  ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { JwtService } from '@nestjs/jwt';
+import { AppointmentStatus } from '@prisma/client';
+import { AppointmentsService } from '../appointments/appointments.service.js';
+import { DocumentsService } from '../documents/documents.service.js';
+
+const MAX_OTP_ATTEMPTS = 5;
+
+const RESCHEDULABLE: AppointmentStatus[] = [
+  AppointmentStatus.PENDING_REVIEW,
+  AppointmentStatus.PENDING_LAWYER_CONFIRMATION,
+  AppointmentStatus.CONFIRMED,
+  AppointmentStatus.RESCHEDULED,
+  AppointmentStatus.UPCOMING,
+  AppointmentStatus.REMINDER_SENT,
+];
+
+// What a client may see. Staff notes (Client.notes, Appointment.lawyerNote) and server file paths stay out
+// because only the fields listed here are ever selected.
+const APPOINTMENT_FIELDS = {
+  id: true,
+  description: true,
+  preferredDate: true,
+  preferredTime: true,
+  status: true,
+  referenceNumber: true,
+  originalDate: true,
+  originalTime: true,
+  createdAt: true,
+} as const;
+
+const DOCUMENT_FIELDS = {
+  id: true,
+  appointmentId: true,
+  originalName: true,
+  fileSize: true,
+  mimeType: true,
+  documentType: true,
+  uploadedAt: true,
+} as const;
+
+const CLIENT_FIELDS = {
+  id: true,
+  email: true,
+  phone: true,
+  firstName: true,
+  lastName: true,
+} as const;
 
 @Injectable()
 export class PortalService {
@@ -16,14 +64,23 @@ export class PortalService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly appointmentsService: AppointmentsService,
+    private readonly documentsService: DocumentsService,
   ) {}
 
   // In-memory OTP cache. Each entry expires independently.
   // In a production multi-instance deployment, replace with Redis.
-  private otpStore = new Map<string, { code: string; expiresAt: number }>();
+  private otpStore = new Map<string, { code: string; expiresAt: number; attempts: number }>();
 
   async sendOtp(phone: string, email?: string) {
     const cleanPhone = phone.trim();
+    const isDev = this.configService.get<string>('NODE_ENV', 'development') !== 'production';
+
+    if (!isDev) {
+      // Nothing in this codebase delivers the code yet, so telling the client it was sent would be untrue.
+      this.logger.error('Client portal sign-in requested, but no OTP delivery channel is implemented');
+      throw new ServiceUnavailableException('Online sign-in is not available yet. Please contact the office.');
+    }
 
     let client = await this.prisma.client.findFirst({
       where: { phone: cleanPhone },
@@ -44,22 +101,18 @@ export class PortalService {
     }
 
     // Generate a cryptographically random 6-digit OTP.
-    const isDev = this.configService.get<string>('NODE_ENV', 'development') !== 'production';
-    const code = isDev
-      ? '123456' // Predictable OTP in development only for ease of testing
-      : String(Math.floor(100000 + Math.random() * 900000));
+    // Fixed code for local testing. Real delivery must generate one with crypto.randomInt.
+    const code = '123456';
 
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
-    this.otpStore.set(cleanPhone, { code, expiresAt });
+    this.otpStore.set(cleanPhone, { code, expiresAt, attempts: 0 });
 
     this.logger.log(`OTP generated for phone ${cleanPhone.slice(0, 4)}****`);
 
-    // In production the OTP is dispatched via n8n/SMS provider configured in env.
-    // The devOtp field is only present in development responses.
     return {
       success: true,
       message: 'OTP sent successfully to ' + cleanPhone,
-      ...(isDev ? { devOtp: code } : {}),
+      devOtp: code,
     };
   }
 
@@ -69,6 +122,8 @@ export class PortalService {
 
     // Strict OTP validation — no static bypass allowed in any environment.
     if (!stored || stored.code !== code || stored.expiresAt < Date.now()) {
+      // A six-digit code is only safe if it cannot be guessed at leisure.
+      if (stored && ++stored.attempts >= MAX_OTP_ATTEMPTS) this.otpStore.delete(cleanPhone);
       this.logger.warn(`OTP verification failed for phone ${cleanPhone.slice(0, 4)}****`);
       throw new UnauthorizedException('Invalid or expired OTP code');
     }
@@ -119,14 +174,7 @@ export class PortalService {
   }
 
   async me(clientId: string) {
-    const client = await this.prisma.client.findUnique({
-      where: { id: clientId },
-      include: {
-        appointments: { orderBy: { createdAt: 'desc' }, take: 10 },
-        documents: { orderBy: { uploadedAt: 'desc' }, take: 10 },
-        payments: { orderBy: { createdAt: 'desc' }, take: 10 },
-      },
-    });
+    const client = await this.prisma.client.findUnique({ where: { id: clientId }, select: CLIENT_FIELDS });
 
     if (!client) {
       throw new NotFoundException('Client not found');
@@ -135,47 +183,41 @@ export class PortalService {
     return client;
   }
 
+  async getAppointments(clientId: string) {
+    return this.prisma.appointment.findMany({
+      where: { clientId, deletedAt: null },
+      orderBy: { preferredDate: 'desc' },
+      select: APPOINTMENT_FIELDS,
+    });
+  }
+
   async getDocuments(clientId: string) {
     return this.prisma.document.findMany({
       where: { clientId, deletedAt: null },
       orderBy: { uploadedAt: 'desc' },
-      include: {
-        appointment: {
-          select: {
-            id: true,
-            description: true,
-            preferredDate: true,
-            referenceNumber: true,
-          },
-        },
-      },
+      select: DOCUMENT_FIELDS,
     });
   }
 
-  async uploadDocument(
-    clientId: string,
-    data: {
-      originalName: string;
-      fileName: string;
-      filePath: string;
-      fileSize: number;
-      mimeType: string;
-      documentType: string;
-      appointmentId?: string;
-    },
-  ) {
-    return this.prisma.document.create({
-      data: {
-        clientId,
-        originalName: data.originalName,
-        fileName: data.fileName,
-        filePath: data.filePath,
-        fileSize: data.fileSize,
-        mimeType: data.mimeType,
-        documentType: (data.documentType as any) || 'PDF',
-        appointmentId: data.appointmentId || null,
-      },
+  async uploadDocument(clientId: string, file: Express.Multer.File, appointmentId?: string) {
+    if (appointmentId) await this.findOwnAppointment(clientId, appointmentId);
+
+    const { id, originalName, fileSize, mimeType, documentType, uploadedAt } = await this.documentsService.upload(
+      file,
+      clientId,
+      appointmentId,
+    );
+    return { id, originalName, fileSize, mimeType, documentType, uploadedAt };
+  }
+
+  private async findOwnAppointment(clientId: string, appointmentId: string) {
+    const appointment = await this.prisma.appointment.findFirst({
+      where: { id: appointmentId, clientId, deletedAt: null },
     });
+    if (!appointment) {
+      throw new NotFoundException('Appointment not found or unauthorised');
+    }
+    return appointment;
   }
 
   async rescheduleAppointment(
@@ -185,78 +227,58 @@ export class PortalService {
     preferredTime: string,
     reason?: string,
   ) {
-    const appointment = await this.prisma.appointment.findFirst({
-      where: { id: appointmentId, clientId },
-    });
+    const appointment = await this.findOwnAppointment(clientId, appointmentId);
 
-    if (!appointment) {
-      throw new NotFoundException('Appointment not found or unauthorised');
+    if (!RESCHEDULABLE.includes(appointment.status)) {
+      throw new BadRequestException('This consultation can no longer be rescheduled');
     }
 
-    const updated = await this.prisma.appointment.update({
-      where: { id: appointmentId },
-      data: {
-        originalDate: appointment.preferredDate,
-        originalTime: appointment.preferredTime,
-        preferredDate: new Date(preferredDate),
-        preferredTime,
-        status: 'RESCHEDULED',
-      },
-    });
+    const newDate = new Date(preferredDate);
+    if (Number.isNaN(newDate.getTime())) {
+      throw new BadRequestException('Please choose a valid date');
+    }
+    await this.appointmentsService.checkConflicts(newDate, preferredTime, preferredTime, appointmentId);
 
-    await this.prisma.appointmentHistory.create({
-      data: {
-        appointmentId,
-        changedByClient: clientId,
-        previousStatus: appointment.status,
-        newStatus: 'RESCHEDULED',
-        reason: reason || 'Rescheduled via Client Portal',
-      },
-    });
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.appointment.update({
+        where: { id: appointmentId },
+        data: {
+          originalDate: appointment.preferredDate,
+          originalTime: appointment.preferredTime,
+          preferredDate: newDate,
+          preferredTime,
+          status: AppointmentStatus.RESCHEDULED,
+        },
+        select: APPOINTMENT_FIELDS,
+      }),
+      this.prisma.appointmentHistory.create({
+        data: {
+          appointmentId,
+          changedByClient: clientId,
+          previousStatus: appointment.status,
+          newStatus: AppointmentStatus.RESCHEDULED,
+          reason: reason || 'Rescheduled via Client Portal',
+        },
+      }),
+    ]);
 
     return updated;
   }
 
   async summary(clientId: string) {
-    const [
-      client,
-      appointmentCount,
-      pendingAppointments,
-      confirmedAppointments,
-      payments,
-    ] = await Promise.all([
-      this.prisma.client.findUnique({
-        where: { id: clientId },
-        include: {
-          appointments: { orderBy: { createdAt: 'desc' }, take: 5 },
-          documents: { orderBy: { uploadedAt: 'desc' }, take: 5 },
-          payments: { orderBy: { createdAt: 'desc' }, take: 5 },
-        },
-      }),
-      this.prisma.appointment.count({ where: { clientId } }),
-      this.prisma.appointment.count({
-        where: { clientId, status: 'PENDING_REVIEW' as any },
-      }),
-      this.prisma.appointment.count({
-        where: { clientId, status: 'CONFIRMED' as any },
-      }),
-      this.prisma.payment.findMany({
-        where: { clientId },
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-      }),
+    const [client, appointments, paymentCount] = await Promise.all([
+      this.me(clientId),
+      this.getAppointments(clientId),
+      this.prisma.payment.count({ where: { clientId } }),
     ]);
-
-    if (!client) {
-      throw new NotFoundException('Client not found');
-    }
 
     return {
       client,
-      appointmentCount,
-      pendingAppointments,
-      confirmedAppointments,
-      payments,
+      appointments: appointments.slice(0, 5),
+      appointmentCount: appointments.length,
+      pendingAppointments: appointments.filter((a) => a.status === AppointmentStatus.PENDING_REVIEW).length,
+      confirmedAppointments: appointments.filter((a) => a.status === AppointmentStatus.CONFIRMED).length,
+      paymentCount,
     };
   }
 }

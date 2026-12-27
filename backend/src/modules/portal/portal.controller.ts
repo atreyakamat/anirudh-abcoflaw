@@ -5,16 +5,21 @@ import {
   ForbiddenException,
   Get,
   Post,
+  Query,
   Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { IsEmail, IsOptional, IsString, MinLength, validateSync } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { MAX_UPLOAD_BYTES } from '../documents/documents.service.js';
 import { PortalService } from './portal.service.js';
 
 // ---------------------------------------------------------------------------
@@ -40,29 +45,6 @@ class VerifyOtpDto {
   @IsString()
   @MinLength(6)
   code!: string;
-}
-
-class UploadDocumentDto {
-  @IsString()
-  originalName!: string;
-
-  @IsString()
-  fileName!: string;
-
-  @IsString()
-  filePath!: string;
-
-  @IsOptional()
-  fileSize?: number;
-
-  @IsOptional()
-  mimeType?: string;
-
-  @IsOptional()
-  documentType?: string;
-
-  @IsOptional()
-  appointmentId?: string;
 }
 
 class RescheduleDto {
@@ -167,23 +149,22 @@ export class PortalController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('appointments')
+  async getAppointments(@CurrentUser() user: { id: string; role: string }) {
+    assertClientRole(user);
+    return { ok: true, appointments: await this.portalService.getAppointments(user.id) };
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('documents/upload')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   async uploadDocument(
     @CurrentUser() user: { id: string; role: string },
-    @Body() body: unknown,
+    @UploadedFile() file: Express.Multer.File,
+    @Query('appointmentId') appointmentId?: string,
   ) {
     assertClientRole(user);
-    const payload = assertValid(UploadDocumentDto, body);
-    const doc = await this.portalService.uploadDocument(user.id, {
-      originalName: payload.originalName,
-      fileName: payload.fileName,
-      filePath: payload.filePath,
-      fileSize: payload.fileSize || 1024,
-      mimeType: payload.mimeType || 'application/pdf',
-      documentType: payload.documentType || 'PDF',
-      appointmentId: payload.appointmentId,
-    });
-    return { ok: true, document: doc };
+    return { ok: true, document: await this.portalService.uploadDocument(user.id, file, appointmentId) };
   }
 
   @UseGuards(JwtAuthGuard)

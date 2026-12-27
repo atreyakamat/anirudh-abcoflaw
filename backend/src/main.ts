@@ -4,14 +4,16 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
+import { findInsecureSecrets } from './common/config/production-secrets.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter.js';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // Use NestJS structured logger; suppress raw process.stdout console.log
     bufferLogs: true,
     // Meta signs the raw request body; keep it available for signature verification.
@@ -25,13 +27,17 @@ async function bootstrap() {
 
   // Production Secret Validation Guard
   if (isProduction) {
-    const jwtSecret = configService.get<string>('JWT_SECRET');
-    const insecureSecrets = ['secret', 'changeme', 'admin123', 'test', '123456', 'your-super-secret-jwt-key-min-32-chars-here'];
-    if (!jwtSecret || insecureSecrets.includes(jwtSecret.toLowerCase())) {
-      logger.error('FATAL: Insecure or missing JWT_SECRET in production mode! Application startup aborted.');
+    const insecure = findInsecureSecrets((key) => configService.get<string>(key));
+    if (insecure.length > 0) {
+      logger.error(`FATAL: set real values for ${insecure.join(', ')} before starting in production. Startup aborted.`);
+      app.flushLogs();
       process.exit(1);
     }
   }
+
+  // Requests reach this API through the Next.js proxy. Trusting private-network peers makes rate limiting
+  // count each visitor separately instead of the whole site as one address.
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
   // Global middleware
   app.use(helmet());

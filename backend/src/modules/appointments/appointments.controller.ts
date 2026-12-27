@@ -78,8 +78,10 @@ export class AppointmentsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new appointment (public booking or staff)' })
-  create(@Body() dto: CreateAppointmentDto, @CurrentUser('id') userId?: string) {
-    return this.appointmentsService.create(dto, userId);
+  async create(@Body() dto: CreateAppointmentDto, @CurrentUser('id') userId?: string) {
+    const { id, referenceNumber, preferredDate, preferredTime, status } = await this.appointmentsService.create(dto, userId);
+    // Public endpoint: returning the full record would expose the client file behind any known email address.
+    return { id, referenceNumber, preferredDate, preferredTime, status };
   }
 
   @Put(':id')

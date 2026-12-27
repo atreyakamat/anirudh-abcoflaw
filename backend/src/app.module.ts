@@ -20,6 +20,7 @@ import { ChatbotModule } from './modules/chatbot/chatbot.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
+import { ContactModule } from './modules/contact/contact.module.js';
 import { PortalModule } from './modules/portal/portal.module.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AutomationsModule } from './modules/automations/automations.module.js';
@@ -47,8 +48,8 @@ import { HealthModule } from './health/health.module.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         throttlers: [{
-          ttl: config.get<number>('THROTTLE_TTL', 60000),
-          limit: config.get<number>('THROTTLE_LIMIT', 100),
+          ttl: Number(config.get('THROTTLE_TTL', 60000)),
+          limit: Number(config.get('THROTTLE_LIMIT', 100)),
         }],
       }),
     }),
@@ -75,6 +76,7 @@ import { HealthModule } from './health/health.module.js';
     WebhooksModule,
     WhatsAppModule,
     PortalModule,
+    ContactModule,
     AutomationsModule,
     HealthModule,
   ],

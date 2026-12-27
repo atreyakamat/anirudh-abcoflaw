@@ -34,12 +34,30 @@ apiClient.interceptors.request.use(async (config) => {
   return config;
 });
 
+// Access tokens last 15 minutes and refresh tokens are single use, so requests that expire together share one renewal.
+let renewal: Promise<boolean> | null = null;
+
+function renewSession(): Promise<boolean> {
+  renewal ??= apiClient
+    .post('/auth/refresh')
+    .then((res) => Boolean(res.data?.data?.user))
+    .catch(() => false)
+    .finally(() => {
+      renewal = null;
+    });
+  return renewal;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    const isAuthAttempt = /^\/auth\/(login|refresh|google)/.test(originalRequest?.url ?? '');
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthAttempt) {
       originalRequest._retry = true;
+      if (typeof window !== 'undefined' && (await renewSession())) {
+        return apiClient(originalRequest);
+      }
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
       if (typeof window !== 'undefined' && supabaseUrl && !supabaseUrl.includes('placeholder.supabase.co')) {
         try {
@@ -142,7 +160,8 @@ export const api = {
     list: (params?: any) => apiClient.get('/audit-logs', { params }),
   },
   settings: {
-    list: () => apiClient.get('/settings'),
+    // Staff view: includes settings that are hidden from the public site.
+    list: () => apiClient.get('/settings/all'),
     update: (key: string, value: any) => apiClient.put(`/settings/${key}`, { value }),
   },
   search: {
@@ -185,9 +204,17 @@ export const api = {
     me: () => apiClient.get('/portal/me'),
     summary: () => apiClient.get('/portal/summary'),
     documents: () => apiClient.get('/portal/documents'),
-    uploadDocument: (data: any) => apiClient.post('/portal/documents/upload', data),
+    appointments: () => apiClient.get('/portal/appointments'),
+    uploadDocument: (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return uploadClient.post('/portal/documents/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+    },
     reschedule: (data: { appointmentId: string; preferredDate: string; preferredTime: string; reason?: string }) =>
       apiClient.post('/portal/appointments/reschedule', data),
+  },
+  contact: {
+    send: (data: { name: string; email: string; phone?: string; message: string }) => apiClient.post('/contact', data),
   },
   automations: {
     list: () => apiClient.get('/automations'),

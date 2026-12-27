@@ -114,6 +114,19 @@ describe('AuthService', () => {
     });
   });
 
+  describe('revokeRefreshToken', () => {
+    it('revokes only the presented token and ignores a missing one', async () => {
+      await service.revokeRefreshToken(undefined);
+      expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
+
+      await service.revokeRefreshToken('rt');
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { token: 'rt', isRevoked: false },
+        data: expect.objectContaining({ isRevoked: true }),
+      });
+    });
+  });
+
   describe('logout', () => {
     it('should revoke user refresh tokens on logout', async () => {
       await service.logout('user-1');

@@ -9,7 +9,10 @@ export class PaymentsService {
   constructor(private prisma: PrismaService) {}
 
   async findAll(pagination: PaginationDto & SortableDto & FilterableDto & { status?: PaymentStatus; clientId?: string; appointmentId?: string }): Promise<PaginatedResultDto<Payment>> {
-    const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'DESC', search, status, clientId, appointmentId } = pagination;
+    // Query values arrive as strings here; Prisma rejects a string for skip/take.
+    const page = Number(pagination.page) || 1;
+    const limit = Number(pagination.limit) || 20;
+    const { sortBy = 'createdAt', sortOrder = 'DESC', search, status, clientId, appointmentId } = pagination;
     const where: any = {};
     if (status) where.status = status;
     if (clientId) where.clientId = clientId;

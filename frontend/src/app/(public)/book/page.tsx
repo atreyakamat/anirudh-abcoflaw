@@ -17,6 +17,21 @@ const practiceAreas = [
 const ALLOWED_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
+/** One-hour Google Calendar event at the requested time, in Goa's time zone. */
+function calendarLink(date: string, time: string, reference?: string): string {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').slice(0, 15);
+  const start = new Date(`${date}T${time}:00Z`);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: 'Consultation with AB & Co. Legal',
+    details: `Reference: ${reference ?? ''}`,
+    dates: `${stamp(start)}/${stamp(end)}`,
+    ctz: 'Asia/Kolkata',
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
 interface UploadedFile {
   id: string;
   name: string;
@@ -59,7 +74,7 @@ export default function BookingPage() {
       setUploading(true);
       try {
         const res = await api.documents.uploadPublic(file);
-        const doc = res.data;
+        const doc = res.data.data;
         setFiles((prev) => [...prev, {
           id: doc.id,
           name: doc.originalName,
@@ -116,8 +131,8 @@ export default function BookingPage() {
         documentIds: files.map((f) => f.id),
       });
 
-      setCreatedAppointment(res.data);
-      toast.success('Consultation request submitted! Payment details sent via email.');
+      setCreatedAppointment(res.data.data);
+      toast.success('Consultation request submitted.');
       setStep(4);
     } catch (error: any) {
       const message = error.response?.data?.message || 'Failed to submit request. Please check inputs.';
@@ -128,8 +143,7 @@ export default function BookingPage() {
   };
 
   const copyReferenceNumber = () => {
-    const refNum = createdAppointment?.referenceNumber || 'AB-LEGAL-REF';
-    navigator.clipboard.writeText(refNum);
+    navigator.clipboard.writeText(createdAppointment?.referenceNumber ?? '');
     toast.success('Reference number copied to clipboard');
   };
 
@@ -207,7 +221,7 @@ export default function BookingPage() {
               <CheckCircle2 className="w-10 h-10" />
             </div>
             
-            <h2 className="text-3xl font-bold font-serif text-slate-900 mb-2 tracking-tight">Consultation Reserved</h2>
+            <h2 className="text-3xl font-bold font-serif text-slate-900 mb-2 tracking-tight">Consultation Requested</h2>
             <p className="text-slate-600 text-sm leading-relaxed max-w-md mx-auto mb-6">
               Your consultation request has been submitted. Our office will review the schedule and issue confirmation with payment instructions (UPI / Net Banking / Card).
             </p>
@@ -216,7 +230,7 @@ export default function BookingPage() {
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl max-w-md mx-auto mb-8 flex items-center justify-between gap-4">
               <div className="text-left">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Reference Number</span>
-                <span className="text-base font-mono font-bold text-slate-900">{createdAppointment?.referenceNumber || 'AB-LEGAL-REF-001'}</span>
+                <span className="text-base font-mono font-bold text-slate-900">{createdAppointment?.referenceNumber}</span>
               </div>
               <button
                 onClick={copyReferenceNumber}
@@ -230,7 +244,7 @@ export default function BookingPage() {
             {/* Action Buttons */}
             <div className="grid sm:grid-cols-2 gap-4 max-w-md mx-auto mb-8">
               <a
-                href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Consultation+with+AB+%26+Co.+Legal&details=Reference:+${createdAppointment?.referenceNumber}&dates=${form.preferredDate.replace(/-/g, '')}T100000Z/${form.preferredDate.replace(/-/g, '')}T110000Z`}
+                href={calendarLink(form.preferredDate, form.preferredTime, createdAppointment?.referenceNumber)}
                 target="_blank"
                 rel="noreferrer"
                 className="p-3 border rounded-xl hover:bg-slate-50 flex items-center justify-center gap-2 text-xs font-bold text-slate-800 transition-colors shadow-xs"
@@ -279,7 +293,7 @@ export default function BookingPage() {
                 
                 <div>
                   <label className="text-xs font-bold text-slate-700 mb-2 block uppercase tracking-wider">Practice Area *</label>
-                  <select required value={form.practiceArea} onChange={(e) => setForm((f) => ({ ...f, practiceArea: e.target.value }))} className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 focus:border-yellow-600 bg-slate-50 transition-all text-slate-900 text-sm">
+                  <select required aria-label="Practice area" value={form.practiceArea} onChange={(e) => setForm((f) => ({ ...f, practiceArea: e.target.value }))} className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 focus:border-yellow-600 bg-slate-50 transition-all text-slate-900 text-sm">
                     <option value="">Select Practice Area...</option>{practiceAreas.map((a) => <option key={a}>{a}</option>)}
                   </select>
                 </div>
@@ -305,13 +319,13 @@ export default function BookingPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div><label className="text-xs font-bold text-slate-700 mb-2 block uppercase tracking-wider">Preferred Date *</label><input required type="date" value={form.preferredDate} onChange={(e) => setForm((f) => ({ ...f, preferredDate: e.target.value }))} className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 focus:border-yellow-600 bg-slate-50 transition-all text-slate-900 text-sm" /></div>
-                  <div><label className="text-xs font-bold text-slate-700 mb-2 block uppercase tracking-wider">Preferred Time *</label><input required type="time" value={form.preferredTime} onChange={(e) => setForm((f) => ({ ...f, preferredTime: e.target.value }))} className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 focus:border-yellow-600 bg-slate-50 transition-all text-slate-900 text-sm" /></div>
+                  <div><label className="text-xs font-bold text-slate-700 mb-2 block uppercase tracking-wider">Preferred Date *</label><input required type="date" min={new Date().toISOString().slice(0, 10)} aria-label="Preferred date" value={form.preferredDate} onChange={(e) => setForm((f) => ({ ...f, preferredDate: e.target.value }))} className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 focus:border-yellow-600 bg-slate-50 transition-all text-slate-900 text-sm" /></div>
+                  <div><label className="text-xs font-bold text-slate-700 mb-2 block uppercase tracking-wider">Preferred Time *</label><input required type="time" aria-label="Preferred time" value={form.preferredTime} onChange={(e) => setForm((f) => ({ ...f, preferredTime: e.target.value }))} className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 focus:border-yellow-600 bg-slate-50 transition-all text-slate-900 text-sm" /></div>
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Brief Matter Description *</label>
                   <p className="text-[11px] text-slate-500 mb-2">Please provide only a brief description of the matter at this stage. Sensitive documents and detailed information can be shared through secure channels after the appointment is confirmed.</p>
-                  <textarea required rows={4} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 focus:border-yellow-600 bg-slate-50 transition-all text-slate-900 text-sm resize-none" placeholder="Provide brief factual context regarding your matter..." />
+                  <textarea required rows={4} aria-label="Brief matter description" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 focus:border-yellow-600 bg-slate-50 transition-all text-slate-900 text-sm resize-none" placeholder="Provide brief factual context regarding your matter..." />
                 </div>
 
                 <div>
@@ -398,11 +412,11 @@ export default function BookingPage() {
 
               <div>
                 {step < 3 ? (
-                  <button type="button" onClick={() => setStep((s) => s + 1)} className="px-7 py-3 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-all uppercase tracking-wider text-xs cursor-pointer">
+                  <button key="next" type="button" onClick={(e) => { if (e.currentTarget.form?.reportValidity()) setStep((s) => s + 1); }} className="px-7 py-3 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-all uppercase tracking-wider text-xs cursor-pointer">
                     Next Step
                   </button>
                 ) : (
-                  <button type="submit" disabled={submitting} className="px-7 py-3 bg-yellow-600 text-white font-bold rounded-xl hover:bg-yellow-500 transition-all shadow-md disabled:opacity-50 uppercase tracking-wider text-xs cursor-pointer">
+                  <button key="submit" type="submit" disabled={submitting} className="px-7 py-3 bg-yellow-600 text-white font-bold rounded-xl hover:bg-yellow-500 transition-all shadow-md disabled:opacity-50 uppercase tracking-wider text-xs cursor-pointer">
                     {submitting ? 'Submitting...' : 'Confirm Request (₹2,500 Fee)'}
                   </button>
                 )}

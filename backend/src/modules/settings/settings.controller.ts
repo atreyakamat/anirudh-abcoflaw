@@ -9,6 +9,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  NotFoundException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { SettingsService } from './settings.service.js';
@@ -38,8 +39,12 @@ export class SettingsController {
 
   @Get(':key')
   @ApiOperation({ summary: 'Get setting by key' })
-  findOne(@Param('key') key: string) {
-    return this.settingsService.findByKey(key);
+  async findOne(@Param('key') key: string) {
+    const setting = await this.settingsService.findByKey(key);
+    if (!setting?.isPublic) {
+      throw new NotFoundException('Setting not found');
+    }
+    return setting;
   }
 
   @Put(':key')
@@ -51,12 +56,7 @@ export class SettingsController {
     @Param('key') key: string,
     @Body() body: { value: any; category?: string; isPublic?: boolean },
   ) {
-    return this.settingsService.set(
-      key,
-      body.value,
-      body.category || 'general',
-      body.isPublic || false,
-    );
+    return this.settingsService.set(key, body.value, body.category, body.isPublic);
   }
 
   @Delete(':key')

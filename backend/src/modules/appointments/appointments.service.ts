@@ -202,7 +202,8 @@ export class AppointmentsService {
       // Link uploaded documents to this appointment
       if (data.documentIds && data.documentIds.length > 0) {
         await tx.document.updateMany({
-          where: { id: { in: data.documentIds } },
+          // Only claim files that nobody owns yet; this endpoint is public.
+          where: { id: { in: data.documentIds }, clientId: null, appointmentId: null },
           data: { appointmentId: appointment.id, clientId: resolvedClientId },
         });
       }
@@ -437,7 +438,7 @@ export class AppointmentsService {
     return counts;
   }
 
-  private async checkConflicts(
+  async checkConflicts(
     date: Date,
     startTime: string,
     endTime: string,
@@ -454,7 +455,7 @@ export class AppointmentsService {
       },
       deletedAt: null,
       status: {
-        notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.ARCHIVED],
+        notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.REJECTED, AppointmentStatus.ARCHIVED],
       },
     };
 
@@ -467,16 +468,14 @@ export class AppointmentsService {
       select: {
         id: true,
         preferredTime: true,
-        client: { select: { firstName: true, lastName: true } },
       },
     });
 
     // Check 30-min slot conflict
     for (const conflict of conflicts) {
       if (conflict.preferredTime === startTime) {
-        throw new ConflictException(
-          `Time slot ${startTime} is already booked for ${conflict.client.firstName} ${conflict.client.lastName}`,
-        );
+        // This message reaches the public booking form, so it must never say who holds the slot.
+        throw new ConflictException(`The ${startTime} slot on ${dateStr} is no longer available. Please choose another time.`);
       }
     }
   }

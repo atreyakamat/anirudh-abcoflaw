@@ -49,11 +49,11 @@ export default function AutomationsPage() {
     setLoading(true);
     try {
       const [wfRes, logsRes] = await Promise.all([
-        api.get<Workflow[]>('/automations'),
-        api.get<Log[]>('/automations/logs'),
+        api.get<{ data: Workflow[] }>('/automations'),
+        api.get<{ data: Log[] }>('/automations/logs'),
       ]);
-      setWorkflows(wfRes.data || []);
-      setLogs(logsRes.data || []);
+      setWorkflows(wfRes.data.data ?? []);
+      setLogs(logsRes.data.data ?? []);
     } catch (err) {
       console.error('Failed to fetch automations', err);
     } finally {
@@ -63,9 +63,9 @@ export default function AutomationsPage() {
 
   const handleToggle = async (id: string) => {
     try {
-      const res = await api.post<Workflow>(`/automations/${id}/toggle`, {});
+      const res = await api.post<{ data: Workflow }>(`/automations/${id}/toggle`, {});
       setWorkflows((prev) =>
-        prev.map((w) => (w.id === id ? { ...w, status: res.data.status } : w))
+        prev.map((w) => (w.id === id ? { ...w, status: res.data.data.status } : w))
       );
     } catch (err) {
       console.error('Failed to toggle workflow', err);
@@ -75,11 +75,11 @@ export default function AutomationsPage() {
   const handleRun = async (id: string) => {
     setRunningId(id);
     try {
-      const res = await api.post<Log>(`/automations/${id}/trigger`, {
+      const res = await api.post<{ data: Log }>(`/automations/${id}/trigger`, {
         triggeredFrom: 'AUTOMATION_DASHBOARD',
         testMode: true,
       });
-      setLogs((prev) => [res.data, ...prev]);
+      setLogs((prev) => [res.data.data, ...prev]);
       setWorkflows((prev) =>
         prev.map((w) =>
           w.id === id

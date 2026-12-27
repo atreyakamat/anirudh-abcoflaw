@@ -16,19 +16,13 @@ export class AutomationsController {
   @Get()
   @ApiOperation({ summary: 'List all intelligent workflows and AI automations' })
   getWorkflows() {
-    return {
-      success: true,
-      data: this.automationsService.getWorkflows(),
-    };
+    return this.automationsService.getWorkflows();
   }
 
   @Get('logs')
   @ApiOperation({ summary: 'List recent workflow execution history logs' })
   getLogs() {
-    return {
-      success: true,
-      data: this.automationsService.getLogs(),
-    };
+    return this.automationsService.getLogs();
   }
 
   @Get('outbox')
@@ -51,19 +45,12 @@ export class AutomationsController {
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Enable or disable a specific workflow' })
   toggleWorkflow(@Param('id') id: string) {
-    return {
-      success: true,
-      data: this.automationsService.toggleWorkflow(id),
-    };
+    return this.automationsService.toggleWorkflow(id);
   }
 
   @Post(':id/trigger')
   @ApiOperation({ summary: 'Manually trigger a test workflow execution' })
   async triggerWorkflow(@Param('id') id: string, @Body() body: any) {
-    const log = await this.automationsService.triggerWorkflow(id, body);
-    return {
-      success: true,
-      data: log,
-    };
+    return this.automationsService.triggerWorkflow(id, body);
   }
 }

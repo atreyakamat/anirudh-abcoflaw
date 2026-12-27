@@ -11,7 +11,7 @@ const ALLOWED_MIME: Record<string, DocumentType> = {
   'image/jpeg': DocumentType.JPG,
   'image/png': DocumentType.PNG,
 };
-const MAX_SIZE = 10 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const UPLOAD_DIR = process.env.UPLOAD_DESTINATION || './uploads';
 
 /**
@@ -90,7 +90,7 @@ export class DocumentsService {
       throw new BadRequestException('No file provided in request payload');
     }
 
-    if (file.size > MAX_SIZE) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       throw new BadRequestException('File exceeds 10MB limit');
     }
 
