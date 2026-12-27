@@ -29,8 +29,12 @@ try {
   console.log(`✓ Backup File Size: ${sizeKB} KB`);
   console.log(`✓ Backup File Line Count: ${content.split('\n').length} lines`);
 
+  if (!/^COPY /m.test(content)) {
+    throw new Error('this file holds no table data. Run "npm run db:backup" to make a full backup.');
+  }
+
   console.log('\n--------------------------------------------------------');
-  console.log(`✅ Backup File Validated & Restorable: ${latestBackup}`);
+  console.log(`✅ ${latestBackup} contains table data. This only checks the file; restore it with: psql "$DIRECT_URL" -f backups/${latestBackup}`);
   console.log('--------------------------------------------------------\n');
 } catch (error) {
   console.error('❌ Database Restore Check Failed:', error.message);
