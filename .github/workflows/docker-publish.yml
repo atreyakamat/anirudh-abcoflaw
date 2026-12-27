@@ -3,6 +3,9 @@ name: Build & Publish Docker Images
 on:
   push:
     branches: [ "main" ]
+  # Pull requests build and start the images without publishing them, so a broken Dockerfile shows up before merge.
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 
 env:
@@ -21,6 +24,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Log in to the Container registry
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -35,17 +39,46 @@ jobs:
         with:
           context: .
           file: backend/Dockerfile
-          push: true
+          load: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
       - name: Build and push Frontend Image
         uses: docker/build-push-action@v5
         with:
           context: .
           file: frontend/Dockerfile
-          push: true
+          load: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Start the images together and check they answer
+        run: |
+          docker network create smoke
+          docker run -d --name db --network smoke -e POSTGRES_PASSWORD=postgres postgres:16-alpine
+          docker run --rm --network smoke postgres:16-alpine sh -c 'until pg_isready -h db -U postgres; do sleep 1; done'
+          docker run -d --name backend --network smoke \
+            -e NODE_ENV=production \
+            -e DATABASE_URL=postgresql://postgres:postgres@db:5432/postgres \
+            -e DIRECT_URL=postgresql://postgres:postgres@db:5432/postgres \
+            -e JWT_SECRET="$(openssl rand -hex 32)" \
+            -e JWT_REFRESH_SECRET="$(openssl rand -hex 32)" \
+            -e JWT_EXPIRES_IN=15m \
+            -e ADMIN_PASSWORD="$(openssl rand -hex 16)" \
+            "$REGISTRY/$IMAGE_NAME-backend:latest"
+          docker run -d --name frontend --network smoke -p 3000:3000 "$REGISTRY/$IMAGE_NAME-frontend:latest"
+          # Through the website's proxy, so this covers the website, the API and the database in one go.
+          timeout 90 bash -c 'until curl -fs http://localhost:3000/api/v1/health/ready; do sleep 2; done' \
+            || (docker logs backend; docker logs frontend; exit 1)
+          curl -fsS -o /dev/null http://localhost:3000/
+          # The published demo password must not open a production install.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+            -d '{"username":"admin","password":"admin123"}' http://localhost:3000/api/v1/auth/login)" = 401
+
+      - name: Publish the images
+        if: github.event_name != 'pull_request'
+        run: |
+          docker push "$REGISTRY/$IMAGE_NAME-backend:latest"
+          docker push "$REGISTRY/$IMAGE_NAME-frontend:latest"

@@ -11,6 +11,31 @@ jobs:
     name: Build, Security & Quality Verification
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: law_practice_crm
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Throwaway values for the test database above. Nothing here is a real secret.
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/law_practice_crm?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/law_practice_crm
+      JWT_SECRET: ci-only-access-token-signing-key-0001
+      JWT_REFRESH_SECRET: ci-only-refresh-token-signing-key-0002
+      JWT_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      # Every browser test shares one address, so the per-visitor limit would trip.
+      THROTTLE_LIMIT: 5000
+
     steps:
       - name: Checkout Code Repository
         uses: actions/checkout@v4
@@ -18,7 +43,7 @@ jobs:
       - name: Setup Node.js Environment
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install Dependencies
@@ -45,5 +70,29 @@ jobs:
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium
 
+      - name: Migrate and seed the test database
+        run: |
+          npm run prisma:migrate -w backend
+          npm run db:seed
+
+      - name: Start the API
+        run: |
+          npm run start:prod -w backend > backend.log 2>&1 &
+          timeout 60 bash -c 'until curl -fs http://localhost:3001/api/v1/health/ready; do sleep 1; done' || (cat backend.log; exit 1)
+
       - name: Run Playwright End-to-End Tests
         run: npm run test:e2e
+
+      - name: Show the API log
+        if: failure()
+        run: grep -v "prisma:query" backend.log | tail -n 200
+
+      - name: Keep the browser test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7

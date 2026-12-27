@@ -1,51 +1,42 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
-# Create app directory
 WORKDIR /app
 
-# Copy root package files
-COPY package.json package-lock.json ./
+# Prisma picks its query engine from the OpenSSL version it finds
+RUN apk add --no-cache openssl
 
-# Copy workspace package files
+# npm ci needs every workspace manifest listed in the lockfile
+COPY package.json package-lock.json ./
 COPY backend/package.json ./backend/
 COPY frontend/package.json ./frontend/
 COPY shared/package.json ./shared/
-
-# Install dependencies for all workspaces
 RUN npm ci
 
-# Copy source code
 COPY backend ./backend
 COPY shared ./shared
 
-# Build shared and backend
-RUN cd backend && npm run build
+# The TypeScript build imports types that only exist once the Prisma client has been generated
+RUN npm run db:generate
+RUN npm run build:backend
 
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 
-# Copy root package files
-COPY package.json package-lock.json ./
-COPY backend/package.json ./backend/
-COPY shared/package.json ./shared/
+RUN apk add --no-cache openssl
 
-# Install production dependencies only (using npm ci without --omit=dev because prisma needs typescript for seeding)
-RUN npm ci
-
-# Copy built code and prisma schema
-COPY --from=builder /app/backend/dist ./backend/dist
-COPY --from=builder /app/backend/prisma ./backend/prisma
+# Dev dependencies stay in: `prisma migrate deploy` and `tsx prisma/seed.ts` run at startup
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/shared ./shared
-COPY backend/package.json ./backend/
+COPY --from=builder /app/backend/package.json ./backend/
+COPY --from=builder /app/backend/node_modules ./backend/node_modules
+COPY --from=builder /app/backend/prisma ./backend/prisma
+COPY --from=builder /app/backend/dist ./backend/dist
 
-# Create a startup script
-RUN echo '#!/bin/sh' > /app/start.sh && \
-    echo 'cd /app/backend' >> /app/start.sh && \
-    echo 'npx prisma generate' >> /app/start.sh && \
-    echo 'npx prisma migrate deploy' >> /app/start.sh && \
-    echo 'npx tsx prisma/seed.ts || echo "Seed complete or skipped"' >> /app/start.sh && \
-    echo 'npm run start:prod' >> /app/start.sh && \
-    chmod +x /app/start.sh
+WORKDIR /app/backend
 
-CMD ["/app/start.sh"]
+EXPOSE 3001
+
+# The seed skips itself in production unless SEED_DEMO_DATA=true
+CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.ts && exec node dist/main.js"]

@@ -1,4 +1,4 @@
-node_modules
+**/node_modules
 npm-debug.log*
 
 .git
@@ -7,9 +7,9 @@ npm-debug.log*
 .codex
 .agent
 
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
 dist
 build

@@ -8,6 +8,12 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 async function main() {
+  // This is demo data: it creates accounts with published passwords and replaces every blog post and FAQ.
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO_DATA !== 'true') {
+    console.log('Skipping demo seed in production (set SEED_DEMO_DATA=true to force it).');
+    return;
+  }
+
   console.log('🌱 Seeding database...\n');
 
   // ============================================
