@@ -69,7 +69,7 @@ async function bootstrap() {
 
   // Root-level health check registered before global prefix to remain accessible
   // without authentication and without the /api/v1 namespace.
-  app.getHttpAdapter().get('/health', (_req, res) => {
+  app.getHttpAdapter().get('/health', (_req: unknown, res: any) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
 
