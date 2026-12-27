@@ -292,7 +292,7 @@ Copy `.env.example` to `.env` in each workspace:
 - **Unit and integration:** `npm test` (Jest, backend)
 - **Browser:** `npm run test:e2e` (Playwright). Needs a migrated, seeded database and the API on port 3001; raise `THROTTLE_LIMIT` for it.
 
-Every pull request runs both against a fresh PostgreSQL database, and builds and starts the Docker images. A push to `main` also publishes the images to GitHub's container registry. Nothing in this repository deploys them to a server.
+Every pull request runs both against a fresh PostgreSQL database, and builds and starts the Docker images. A push to `main` also publishes the images to GitHub's container registry, and Netlify deploys the website from it (project `abcoflaw`). The API and database are not hosted anywhere yet; until they are and `BACKEND_URL` is set on Netlify, booking, the contact form and every sign-in fail on the deployed site.
 
 ## 📄 License
 

@@ -4,7 +4,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ExpressAdapter, type NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { findInsecureSecrets } from './common/config/production-secrets.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
@@ -13,7 +13,8 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+  // The adapter is passed in because Nest looks for it next to its own files, and npm workspaces install it elsewhere.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, new ExpressAdapter(), {
     // Use NestJS structured logger; suppress raw process.stdout console.log
     bufferLogs: true,
     // Meta signs the raw request body; keep it available for signature verification.
