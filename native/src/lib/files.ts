@@ -58,5 +58,7 @@ export async function openDocument(doc: Doc, demo: boolean): Promise<void> {
   } catch {
     throw new ApiError('This file could not be opened. Check your connection and try again.', 0);
   }
-  await Sharing.shareAsync(target.uri, { mimeType: doc.mimeType, dialogTitle: doc.originalName });
+  // Show it in the phone's own viewer. With no app for this kind of file, let the person choose where it goes.
+  if (await File.canPreview(target, { mimeType: doc.mimeType })) await File.preview(target, { mimeType: doc.mimeType, title: doc.originalName });
+  else await Sharing.shareAsync(target.uri, { mimeType: doc.mimeType, dialogTitle: doc.originalName });
 }
