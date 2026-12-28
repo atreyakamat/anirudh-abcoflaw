@@ -4,6 +4,8 @@ import { MapPin, Mail, Clock, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
+import { api } from '@/lib/api/client';
+import { SITE_CONFIG } from '@/lib/config/site-config';
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
@@ -12,10 +14,15 @@ export default function ContactPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    toast.success('Administrative inquiry received. Our office will get back to you shortly.');
-    setForm({ name: '', email: '', phone: '', message: '' });
-    setSubmitting(false);
+    try {
+      await api.contact.send({ ...form, phone: form.phone || undefined });
+      toast.success('Administrative inquiry received. Our office will get back to you shortly.');
+      setForm({ name: '', email: '', phone: '', message: '' });
+    } catch {
+      toast.error(`Your message was not sent. Please email ${SITE_CONFIG.contact.email} instead.`);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -83,22 +90,22 @@ export default function ContactPage() {
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Full Name *</label>
-                <input required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 bg-slate-50 text-sm text-slate-900" placeholder="Full Name" />
+                <label htmlFor="enquiry-name" className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Full Name *</label>
+                <input id="enquiry-name" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 bg-slate-50 text-sm text-slate-900" placeholder="Full Name" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Email Address *</label>
-                  <input required type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 bg-slate-50 text-sm text-slate-900" placeholder="name@example.com" />
+                  <label htmlFor="enquiry-email" className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Email Address *</label>
+                  <input id="enquiry-email" required type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 bg-slate-50 text-sm text-slate-900" placeholder="name@example.com" />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Phone Number *</label>
-                  <input type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 bg-slate-50 text-sm text-slate-900" placeholder="+91 XXXXX XXXXX" />
+                  <label htmlFor="enquiry-phone" className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Phone Number *</label>
+                  <input id="enquiry-phone" required type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 bg-slate-50 text-sm text-slate-900" placeholder="+91 XXXXX XXXXX" />
                 </div>
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Inquiry Context *</label>
-                <textarea required rows={4} value={form.message} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 bg-slate-50 text-sm text-slate-900 resize-none" placeholder="Briefly describe your inquiry..." />
+                <label htmlFor="enquiry-message" className="text-xs font-bold text-slate-700 mb-1 block uppercase tracking-wider">Inquiry Context *</label>
+                <textarea id="enquiry-message" required rows={4} value={form.message} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-600/50 bg-slate-50 text-sm text-slate-900 resize-none" placeholder="Briefly describe your inquiry..." />
               </div>
               <button type="submit" disabled={submitting} className="w-full py-3.5 bg-[#0F172A] text-white rounded-xl font-bold tracking-wider uppercase text-xs hover:bg-slate-800 transition-colors disabled:opacity-50 shadow-sm">
                 {submitting ? 'Submitting...' : 'Submit Inquiry'}
