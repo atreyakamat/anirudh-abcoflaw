@@ -12,4 +12,14 @@ for flow in native/.maestro/0*.yaml; do
 done
 adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > maestro-output/logcat.txt || true
 adb exec-out screencap -p > maestro-output/last-screen.png || true
+if [ "$status" -ne 0 ]; then
+  echo "What was on the screen when it stopped:"
+  maestro hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText|resource-id)" : "[^"]+"' | sort -u | head -80 || true
+  tail -n 60 maestro-output/logcat.txt
+fi
+# TEMPORARY while the flows are being written: small copies of the screens in the log.
+command -v convert >/dev/null || sudo apt-get install -y -qq imagemagick >/dev/null
+find . maestro-output -name '*.png' -not -path '*/node_modules/*' -not -path './native/assets/*' -not -path './frontend/*' | sort -u | while read -r shot; do
+  echo "SHOT $(basename "$shot") $(convert "$shot" -resize 360x -quality 50 jpg:- | base64 -w0)"
+done
 exit $status

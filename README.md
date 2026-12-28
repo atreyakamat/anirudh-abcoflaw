@@ -1,20 +1,22 @@
 # AB & Co. Legal: website, practice CRM and client portal
 
-The platform behind AB & Co. Legal, the law practice of Adv. Anirudha Sinai Borkar in Porvorim, Goa. It has three parts, served by one Next.js app and one NestJS API:
+The platform behind AB & Co. Legal, the law practice of Adv. Anirudha Sinai Borkar in Porvorim, Goa. It has four parts on one NestJS API; the first three are one Next.js app:
 
 - **Public website:** practice areas, blog, FAQ, contact form and a three-step consultation booking form.
 - **Staff dashboard:** appointments, clients, documents, payments, calendar, blog, staff accounts and settings. It installs as a phone app (PWA), and `mobile/` wraps it as an Android APK.
 - **Client portal:** clients see their consultations, request a new date and upload documents.
+- **Phone app:** `native/` is a React Native app for staff and clients, with a demo that needs no server. GitHub builds the APK and tries it on an emulator. See [native/README.md](native/README.md).
 
 ### Not finished yet
 
 | Area | State |
 |---|---|
-| Client portal sign-in | Works in development with a fixed code. Nothing sends the code to real clients, so production answers "not available yet". |
-| Booking confirmations and reminders | Only sent if an n8n server is running and configured. Without it, staff see bookings in the dashboard and clients hear nothing. |
-| WhatsApp | The Meta Cloud API webhook and sender exist, but need the firm's Meta account and credentials. |
-| Audit log | The page and table exist. Nothing writes to it yet. |
-| Automations page | "Trigger Workflow Run" records a run without calling n8n. |
+| Hosting | The website is on Netlify. The API and its database have no host yet, so booking, sign-in and the phone app need one first. |
+| Client sign-in | The code goes out on WhatsApp once the firm's Meta account and an approved login template are set. Until then production answers "not available yet". |
+| Messages to clients | Confirmations, changes and reminders are sent on WhatsApp once their templates are set. Staff alerts work without it. See `lawyer-crm-docs/08-Automation/WhatsApp-Cloud-API.md`. |
+| Email and SMS | Not built. |
+| Availability slots | Staff can create them through the API, but no booking form reads them. Office hours and existing bookings decide what is free. |
+| Phone app | Test builds only. A release needs the firm's own signing key. iPhone is not set up. |
 
 ## 🏗️ Architecture
 

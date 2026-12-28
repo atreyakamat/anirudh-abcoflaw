@@ -36,10 +36,18 @@ let onSignedOut: () => void = () => {};
 let renewing: Promise<boolean> | null = null;
 
 export const currentServer = () => server;
-export const setServer = (url: string) => void (server = url);
-export const setSession = (next: Session | null) => void (session = next);
-export const setDemoServer = (handler: DemoServer | null) => void (demo = handler);
-export const whenSignedOut = (handler: () => void) => void (onSignedOut = handler);
+export function setServer(url: string) {
+  server = url;
+}
+export function setSession(next: Session | null) {
+  session = next;
+}
+export function setDemoServer(handler: DemoServer | null) {
+  demo = handler;
+}
+export function whenSignedOut(handler: () => void) {
+  onSignedOut = handler;
+}
 export const authHeader = (): Record<string, string> => (session ? { Authorization: `Bearer ${session.accessToken}` } : {});
 
 function address(path: string, query: RequestOptions['query'] = {}): string {

@@ -117,8 +117,10 @@ jobs:
 
       - name: Install Maestro
         run: |
-          curl -fsSL https://get.maestro.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          curl -fsSL -o maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.9.0/maestro.zip
+          echo '855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd  maestro.zip' | sha256sum --check
+          unzip -q maestro.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
 
       - name: Let the emulator use hardware acceleration
         run: |
@@ -127,7 +129,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Walk through the app
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: ReactiveCircus/android-emulator-runner@e93c997dcab69054e999e3924af3d21c4a736e13 # v2.9.0
         with:
           api-level: 34
           arch: x86_64

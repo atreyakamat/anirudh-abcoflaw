@@ -91,7 +91,9 @@ function build() {
 }
 
 let db = build();
-export const resetDemo = () => void (db = build());
+export function resetDemo() {
+  db = build();
+}
 
 const find = <T extends { id: string }>(list: T[], key: string): T => list.find((item) => item.id === key) ?? fail('Not found', 404);
 const withClient = (a: Appointment): Appointment => ({ ...a, client: db.clients.find((c) => c.id === a.clientId) });
@@ -259,7 +261,7 @@ function staffSide(path: string, options: RequestOptions, me: Person): unknown {
     case 'notifications':
       if (key === 'unread-count') return db.alerts.filter((n) => !n.isRead).length;
       if (reads) return page(db.alerts);
-      db.alerts.forEach((n) => (n.isRead ||= key === 'read-all' || n.id === key));
+      for (const n of db.alerts) if (key === 'read-all' || n.id === key) n.isRead = true;
       return { ok: true };
     case 'analytics': {
       const paid = db.payments.filter((p) => p.status === 'PAID');
@@ -281,7 +283,10 @@ function staffSide(path: string, options: RequestOptions, me: Person): unknown {
     case 'blogs': {
       if (key === 'published' || key === 'slug') return shared(path);
       if (reads) return key ? find(db.posts, key) : page(db.posts);
-      if (method === 'DELETE') return void (db.posts = db.posts.filter((p) => p.id !== key));
+      if (method === 'DELETE') {
+        db.posts = db.posts.filter((p) => p.id !== key);
+        return undefined;
+      }
       const stamp = body.status === 'PUBLISHED' ? { publishedAt: now() } : {};
       if (key) return Object.assign(find(db.posts, key), body, stamp);
       const created: Post = { id: id('b'), slug: id('post'), createdAt: now(), ...body, ...stamp };
@@ -290,7 +295,10 @@ function staffSide(path: string, options: RequestOptions, me: Person): unknown {
     }
     case 'faqs': {
       if (reads) return key === 'all' ? db.faqs : shared(path);
-      if (method === 'DELETE') return void (db.faqs = db.faqs.filter((f) => f.id !== key));
+      if (method === 'DELETE') {
+        db.faqs = db.faqs.filter((f) => f.id !== key);
+        return undefined;
+      }
       if (key) return Object.assign(find(db.faqs, key), body);
       const created: Faq = { id: id('f'), isVisible: true, ...body };
       db.faqs.push(created);
