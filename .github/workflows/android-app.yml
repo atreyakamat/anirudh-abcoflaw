@@ -36,7 +36,16 @@ jobs:
         working-directory: native
         run: npm ci && npm run check
 
+      # The native build takes most of the time and only changes with these files.
+      - name: Reuse the last build if the app has not changed
+        id: built
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: apk-${{ hashFiles('native/src/**', 'native/assets/**', 'native/package-lock.json', 'native/app.json', 'native/app.config.js') }}
+
       - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: native
         env:
           CI: 1
@@ -129,7 +138,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Walk through the app
-        uses: ReactiveCircus/android-emulator-runner@e93c997dcab69054e999e3924af3d21c4a736e13 # v2.9.0
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2 branch, December 2026
         with:
           api-level: 34
           arch: x86_64
