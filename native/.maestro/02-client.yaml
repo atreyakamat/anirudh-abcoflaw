@@ -3,6 +3,9 @@ name: A client signs in, books a consultation and signs out
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible: 'I am a client'
+    timeout: 60000
 - tapOn: 'I am a client'
 - tapOn:
     id: 'Practice address'

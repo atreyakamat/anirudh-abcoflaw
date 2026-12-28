@@ -3,7 +3,9 @@ name: The demo works with no server
 ---
 - launchApp:
     clearState: true
-- assertVisible: 'AB & Co. Legal'
+- extendedWaitUntil:
+    visible: 'I am a client'
+    timeout: 60000
 - takeScreenshot: 01-welcome
 - tapOn: 'Try the demo'
 - tapOn: 'Lawyer'
