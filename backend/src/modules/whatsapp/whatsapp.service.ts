@@ -96,6 +96,21 @@ export class WhatsAppService {
     });
   }
 
+  /** One-time code through an approved "authentication" template, whose copy button repeats the code. */
+  sendLoginCode(to: string, templateName: string, languageCode: string, code: string): Promise<boolean> {
+    return this.send(to, {
+      type: 'template',
+      template: {
+        name: templateName,
+        language: { code: languageCode },
+        components: [
+          { type: 'body', parameters: [{ type: 'text', text: code }] },
+          { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
+        ],
+      },
+    });
+  }
+
   private async send(to: string, message: Record<string, unknown>): Promise<boolean> {
     if (!this.isConfigured) {
       this.logger.warn('WhatsApp Cloud API is not configured (META_WHATSAPP_TOKEN / META_WHATSAPP_PHONE_NUMBER_ID); message not sent');

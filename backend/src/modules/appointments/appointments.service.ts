@@ -8,6 +8,7 @@ import { Appointment, AppointmentStatus, BookingSource } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PaginationDto, PaginatedResultDto, SortableDto, FilterableDto } from '../../common/dto/pagination.dto.js';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { officeDay } from '../../common/utils/office-time.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 
 @Injectable()
@@ -155,7 +156,7 @@ export class AppointmentsService {
     userId?: string,
   ): Promise<Appointment> {
     // Execute creation, document linkage, and history tracking inside a transaction
-    return this.prisma.$transaction(async (tx) => {
+    const { appointment, eventId } = await this.prisma.$transaction(async (tx) => {
       let resolvedClientId = data.clientId;
 
       if (!resolvedClientId && data.email) {
@@ -247,11 +248,13 @@ export class AppointmentsService {
         },
       });
 
-      // Emit domain event asynchronously for background outbox processing
-      this.eventEmitter.emit('appointment.created', { ...appointment, eventId });
-
-      return appointment;
+      return { appointment, eventId };
     }, { timeout: 20000 });
+
+    // Only once the booking is committed: listeners read the database, and a rolled-back booking must not be announced.
+    this.eventEmitter.emit('appointment.created', { ...appointment, eventId });
+
+    return appointment;
   }
 
   async updateStatus(
@@ -296,6 +299,8 @@ export class AppointmentsService {
     } else if (newStatus === AppointmentStatus.COMPLETED) {
       this.eventEmitter.emit('appointment.completed', updated);
     }
+
+    this.announceChange(updated, currentStatus, 'staff', userId, reason);
 
     // Trigger n8n webhook
     this.notificationsService.sendN8nWebhook('APPOINTMENT_STATUS_UPDATED', { appointment: updated, previousStatus: currentStatus, newStatus, reason }).catch(err => console.error(err));
@@ -347,7 +352,30 @@ export class AppointmentsService {
       'Appointment updated',
     );
 
+    const moved =
+      updated.preferredTime !== appointment.preferredTime ||
+      updated.preferredDate.getTime() !== appointment.preferredDate.getTime();
+    if (moved) this.eventEmitter.emit('appointment.moved', { appointment: updated, userId });
+
     return updated;
+  }
+
+  /** Lets the rest of the platform tell staff and the client about a status change. */
+  announceChange(
+    appointment: Appointment,
+    previousStatus: AppointmentStatus,
+    changedBy: 'staff' | 'client',
+    userId?: string,
+    reason?: string,
+  ): void {
+    this.eventEmitter.emit('appointment.changed', {
+      appointment,
+      previousStatus,
+      newStatus: appointment.status,
+      changedBy,
+      userId,
+      reason,
+    });
   }
 
   async addNote(appointmentId: string, userId: string, content: string): Promise<void> {
@@ -372,16 +400,11 @@ export class AppointmentsService {
   }
 
   async getTodayAppointments(): Promise<Appointment[]> {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
     return this.prisma.appointment.findMany({
       where: {
         preferredDate: {
-          gte: today,
-          lt: tomorrow,
+          gte: officeDay(),
+          lt: officeDay(1),
         },
         deletedAt: null,
         status: {
@@ -397,12 +420,10 @@ export class AppointmentsService {
 
   async getUpcomingAppointments(limit = 10): Promise<Appointment[]> {
     const numLimit = Number(limit) || 10;
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
 
     return this.prisma.appointment.findMany({
       where: {
-        preferredDate: { gte: now },
+        preferredDate: { gte: officeDay() },
         deletedAt: null,
         status: {
           in: [AppointmentStatus.CONFIRMED, AppointmentStatus.UPCOMING, AppointmentStatus.REMINDER_SENT],

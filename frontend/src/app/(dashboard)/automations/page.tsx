@@ -83,7 +83,12 @@ export default function AutomationsPage() {
       setWorkflows((prev) =>
         prev.map((w) =>
           w.id === id
-            ? { ...w, successCount: w.successCount + 1, lastRunAt: new Date().toISOString() }
+            ? {
+                ...w,
+                successCount: w.successCount + (res.data.data.status === 'SUCCESS' ? 1 : 0),
+                failureCount: w.failureCount + (res.data.data.status === 'SUCCESS' ? 0 : 1),
+                lastRunAt: new Date().toISOString(),
+              }
             : w
         )
       );

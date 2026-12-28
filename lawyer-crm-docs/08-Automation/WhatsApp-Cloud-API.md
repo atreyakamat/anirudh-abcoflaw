@@ -24,6 +24,22 @@ Business rules stay in NestJS and conversation orchestration in n8n, as in the r
 4. WhatsApp → Configuration → webhook callback `https://<domain>/api/v1/webhooks/whatsapp`, verify token = your `META_WHATSAPP_VERIFY_TOKEN`; subscribe to the **messages** field. Meta needs a public https URL (use a tunnel such as ngrok in development).
 5. Create and get approved the **message templates** you will send outside the 24-hour window (e.g. `appointment_reminder`).
 
+## Messages the platform sends by itself
+
+`ClientUpdatesService` sends these, and nothing goes out until a template name is set. All booking templates take four body
+variables in this order: first name, date, time, reference number.
+
+| Setting | Sent when | Suggested wording |
+|---|---|---|
+| `WHATSAPP_TEMPLATE_CONFIRMED` | Staff confirm | Hello {{1}}, your consultation with AB & Co. Legal is confirmed for {{2}} at {{3}}. Reference: {{4}}. |
+| `WHATSAPP_TEMPLATE_RESCHEDULED` | Staff move an agreed time | Hello {{1}}, your consultation is now on {{2}} at {{3}}. Reference: {{4}}. |
+| `WHATSAPP_TEMPLATE_CANCELLED` | Staff cancel | Hello {{1}}, your consultation on {{2}} at {{3}} is cancelled. Reference: {{4}}. |
+| `WHATSAPP_TEMPLATE_REJECTED` | The lawyer declines | Hello {{1}}, we cannot take the consultation requested for {{2}} at {{3}}. Reference: {{4}}. |
+| `WHATSAPP_TEMPLATE_REMINDER` | `reminder_before_hours` before the start (default 24) | Hello {{1}}, a reminder of your consultation on {{2}} at {{3}}. Reference: {{4}}. |
+| `WHATSAPP_TEMPLATE_LOGIN_CODE` | A client signs in to the portal or app | Use Meta's **Authentication** category with a copy-code button. |
+
+Client sign-in stays switched off in production until the login template works, because a code nobody receives is no sign-in.
+
 ## Behaviour
 
 - `GET /webhooks/whatsapp` answers the handshake only for the configured verify token (constant-time compare).
@@ -35,4 +51,3 @@ Business rules stay in NestJS and conversation orchestration in n8n, as in the r
 
 - An n8n workflow `whatsapp-inbound` (webhook → intent → booking / FAQ answer → reply through the API).
 - Persisting conversations against `Client` records and delivery-status tracking.
-- Moving appointment reminders from the n8n/Telegram flow to approved templates.

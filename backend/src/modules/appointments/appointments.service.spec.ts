@@ -36,6 +36,7 @@ describe('AppointmentsService', () => {
     },
   };
 
+  const emit = jest.fn();
   const mockNotificationsService = {
     sendN8nWebhook: jest.fn().mockResolvedValue(true),
   };
@@ -46,7 +47,7 @@ describe('AppointmentsService', () => {
         AppointmentsService,
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: NotificationsService, useValue: mockNotificationsService },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: EventEmitter2, useValue: { emit } },
       ],
     }).compile();
 
@@ -125,6 +126,10 @@ describe('AppointmentsService', () => {
 
       expect(result).toEqual(mockUpdated);
       expect(mockPrismaService.appointmentHistory.create).toHaveBeenCalled();
+      expect(emit).toHaveBeenCalledWith(
+        'appointment.changed',
+        expect.objectContaining({ previousStatus: 'PENDING_REVIEW', newStatus: 'PENDING_LAWYER_CONFIRMATION', changedBy: 'staff' }),
+      );
     });
   });
 });

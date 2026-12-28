@@ -1,7 +1,7 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -21,6 +21,8 @@ import { SearchModule } from './modules/search/search.module.js';
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
 import { ContactModule } from './modules/contact/contact.module.js';
+import { ClientUpdatesModule } from './modules/client-updates/client-updates.module.js';
+import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { PortalModule } from './modules/portal/portal.module.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AutomationsModule } from './modules/automations/automations.module.js';
@@ -77,6 +79,7 @@ import { HealthModule } from './health/health.module.js';
     WhatsAppModule,
     PortalModule,
     ContactModule,
+    ClientUpdatesModule,
     AutomationsModule,
     HealthModule,
   ],
@@ -84,6 +87,10 @@ import { HealthModule } from './health/health.module.js';
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AuditInterceptor,
     },
   ],
 })

@@ -3,19 +3,27 @@ import {
   UnauthorizedException,
   BadRequestException,
   NotFoundException,
+  ConflictException,
   ServiceUnavailableException,
+  HttpException,
+  HttpStatus,
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { JwtService } from '@nestjs/jwt';
-import { AppointmentStatus } from '@prisma/client';
+import { randomInt } from 'node:crypto';
+import { AppointmentStatus, Client } from '@prisma/client';
+import { phoneKey, whatsAppNumber } from '../../common/utils/phone.js';
+import { WhatsAppService } from '../whatsapp/whatsapp.service.js';
 import { AppointmentsService } from '../appointments/appointments.service.js';
 import { DocumentsService } from '../documents/documents.service.js';
 
 const MAX_OTP_ATTEMPTS = 5;
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_RESEND_MS = 60 * 1000;
 
-const RESCHEDULABLE: AppointmentStatus[] = [
+const OPEN_STATUSES: AppointmentStatus[] = [
   AppointmentStatus.PENDING_REVIEW,
   AppointmentStatus.PENDING_LAWYER_CONFIRMATION,
   AppointmentStatus.CONFIRMED,
@@ -66,97 +74,80 @@ export class PortalService {
     private readonly configService: ConfigService,
     private readonly appointmentsService: AppointmentsService,
     private readonly documentsService: DocumentsService,
+    private readonly whatsapp: WhatsAppService,
   ) {}
 
   // In-memory OTP cache. Each entry expires independently.
   // In a production multi-instance deployment, replace with Redis.
-  private otpStore = new Map<string, { code: string; expiresAt: number; attempts: number }>();
+  private otpStore = new Map<string, { code: string; sentAt: number; expiresAt: number; attempts: number }>();
 
-  async sendOtp(phone: string, email?: string) {
-    const cleanPhone = phone.trim();
+  async sendOtp(phone: string) {
+    const key = phoneKey(phone);
+    if (key.length < 7) throw new BadRequestException('Please enter a full phone number');
     const isDev = this.configService.get<string>('NODE_ENV', 'development') !== 'production';
 
-    if (!isDev) {
-      // Nothing in this codebase delivers the code yet, so telling the client it was sent would be untrue.
-      this.logger.error('Client portal sign-in requested, but no OTP delivery channel is implemented');
+    const template = this.configService.get<string>('WHATSAPP_TEMPLATE_LOGIN_CODE');
+    const to = whatsAppNumber(phone);
+    const canDeliver = Boolean(template && this.whatsapp.isConfigured);
+
+    if (!isDev && !canDeliver) {
+      this.logger.error('Client sign-in requested, but WhatsApp is not connected, so no code can be delivered');
       throw new ServiceUnavailableException('Online sign-in is not available yet. Please contact the office.');
     }
 
-    let client = await this.prisma.client.findFirst({
-      where: { phone: cleanPhone },
-    });
-
-    if (!client) {
-      // Auto-register a minimal client record so OTP can be linked to an entity.
-      const generatedEmail =
-        email || `client_${cleanPhone.replace(/\D/g, '')}@client.local`;
-      client = await this.prisma.client.create({
-        data: {
-          phone: cleanPhone,
-          email: generatedEmail,
-          firstName: 'Client',
-          lastName: cleanPhone.slice(-4) || 'User',
-        },
-      });
+    const previous = this.otpStore.get(key);
+    if (canDeliver && previous && previous.sentAt > Date.now() - OTP_RESEND_MS) {
+      throw new HttpException('A code was just sent. Please wait a minute before asking for another.', HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    // Generate a cryptographically random 6-digit OTP.
-    // Fixed code for local testing. Real delivery must generate one with crypto.randomInt.
-    const code = '123456';
+    // Local development and tests have no WhatsApp number, so they use a fixed code that is shown on screen.
+    const code = canDeliver ? randomInt(0, 1_000_000).toString().padStart(6, '0') : '123456';
+    this.otpStore.set(key, { code, sentAt: Date.now(), expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
 
-    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
-    this.otpStore.set(cleanPhone, { code, expiresAt, attempts: 0 });
+    if (canDeliver) {
+      const language = this.configService.get<string>('WHATSAPP_TEMPLATE_LANGUAGE', 'en');
+      if (!to || !(await this.whatsapp.sendLoginCode(to, template!, language, code))) {
+        this.otpStore.delete(key);
+        throw new ServiceUnavailableException('We could not send a code to this number. Please check it, or contact the office.');
+      }
+      return { success: true, message: 'We sent a six-digit code to your WhatsApp' };
+    }
 
-    this.logger.log(`OTP generated for phone ${cleanPhone.slice(0, 4)}****`);
-
-    return {
-      success: true,
-      message: 'OTP sent successfully to ' + cleanPhone,
-      devOtp: code,
-    };
+    return { success: true, message: `OTP sent successfully to ${phone.trim()}`, devOtp: code };
   }
 
-  async verifyOtp(phone: string, code: string) {
-    const cleanPhone = phone.trim();
-    const stored = this.otpStore.get(cleanPhone);
+  async verifyOtp(phone: string, code: string, native = false) {
+    const key = phoneKey(phone);
+    const stored = this.otpStore.get(key);
 
-    // Strict OTP validation — no static bypass allowed in any environment.
     if (!stored || stored.code !== code || stored.expiresAt < Date.now()) {
       // A six-digit code is only safe if it cannot be guessed at leisure.
-      if (stored && ++stored.attempts >= MAX_OTP_ATTEMPTS) this.otpStore.delete(cleanPhone);
-      this.logger.warn(`OTP verification failed for phone ${cleanPhone.slice(0, 4)}****`);
+      if (stored && ++stored.attempts >= MAX_OTP_ATTEMPTS) this.otpStore.delete(key);
+      this.logger.warn('OTP verification failed');
       throw new UnauthorizedException('Invalid or expired OTP code');
     }
 
-    // Invalidate OTP immediately after successful use (single-use).
-    this.otpStore.delete(cleanPhone);
+    // Single use.
+    this.otpStore.delete(key);
 
-    let client = await this.prisma.client.findFirst({
-      where: { phone: cleanPhone },
-    });
-
-    if (!client) {
-      client = await this.prisma.client.create({
+    const client =
+      (await this.findClientByPhone(key)) ??
+      // Created only now that the caller has proved the number is theirs.
+      (await this.prisma.client.create({
         data: {
-          phone: cleanPhone,
-          email: `client_${cleanPhone.replace(/\D/g, '')}@client.local`,
+          phone: phone.trim(),
+          email: `client_${phone.replace(/\D/g, '')}@client.local`,
           firstName: 'Client',
-          lastName: cleanPhone.slice(-4) || 'User',
+          lastName: key.slice(-4),
         },
-      });
-    }
+      }));
 
-    const accessTokenTtl =
-      this.configService.get<string>('JWT_PORTAL_EXPIRY', '1h');
+    // The phone app keeps its token in the device keystore, so it may stay signed in longer than a browser.
+    const expiresIn = native
+      ? this.configService.get<string>('JWT_PORTAL_NATIVE_EXPIRY', '7d')
+      : this.configService.get<string>('JWT_PORTAL_EXPIRY', '1h');
 
-    const token = this.jwtService.sign(
-      {
-        sub: client.id,
-        email: client.email,
-        role: 'CLIENT',
-      },
-      { expiresIn: accessTokenTtl as any },
-    );
+    const token = this.jwtService.sign({ sub: client.id, email: client.email, role: 'CLIENT' }, { expiresIn: expiresIn as any });
 
     this.logger.log(`Portal OTP verified for client ${client.id}`);
 
@@ -171,6 +162,15 @@ export class PortalService {
         role: 'CLIENT',
       },
     };
+  }
+
+  /** Numbers are stored as people typed them, so compare the last ten digits, oldest file first. */
+  private async findClientByPhone(key: string): Promise<Client | null> {
+    const [match] = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Client"
+      WHERE "deletedAt" IS NULL AND right(regexp_replace("phone", '[^0-9]', '', 'g'), 10) = ${key}
+      ORDER BY "createdAt" ASC LIMIT 1`;
+    return match ? this.prisma.client.findUnique({ where: { id: match.id } }) : null;
   }
 
   async me(clientId: string) {
@@ -213,6 +213,7 @@ export class PortalService {
   private async findOwnAppointment(clientId: string, appointmentId: string) {
     const appointment = await this.prisma.appointment.findFirst({
       where: { id: appointmentId, clientId, deletedAt: null },
+      include: { client: true },
     });
     if (!appointment) {
       throw new NotFoundException('Appointment not found or unauthorised');
@@ -229,7 +230,7 @@ export class PortalService {
   ) {
     const appointment = await this.findOwnAppointment(clientId, appointmentId);
 
-    if (!RESCHEDULABLE.includes(appointment.status)) {
+    if (!OPEN_STATUSES.includes(appointment.status)) {
       throw new BadRequestException('This consultation can no longer be rescheduled');
     }
 
@@ -249,7 +250,7 @@ export class PortalService {
           preferredTime,
           status: AppointmentStatus.RESCHEDULED,
         },
-        select: APPOINTMENT_FIELDS,
+        include: { client: true },
       }),
       this.prisma.appointmentHistory.create({
         data: {
@@ -262,7 +263,50 @@ export class PortalService {
       }),
     ]);
 
-    return updated;
+    this.appointmentsService.announceChange(updated, appointment.status, 'client', undefined, reason);
+    return this.findVisibleAppointment(appointmentId);
+  }
+
+  async cancelAppointment(clientId: string, appointmentId: string, reason?: string) {
+    const appointment = await this.findOwnAppointment(clientId, appointmentId);
+    if (!OPEN_STATUSES.includes(appointment.status)) {
+      throw new BadRequestException('This consultation can no longer be cancelled');
+    }
+
+    // The status in the filter stops a cancel from overwriting a change the office made a moment earlier.
+    const { count } = await this.prisma.appointment.updateMany({
+      where: { id: appointmentId, status: appointment.status },
+      data: { status: AppointmentStatus.CANCELLED },
+    });
+    if (count === 0) throw new ConflictException('This consultation has just changed. Please check it and try again.');
+
+    await this.prisma.appointmentHistory.create({
+      data: {
+        appointmentId,
+        changedByClient: clientId,
+        previousStatus: appointment.status,
+        newStatus: AppointmentStatus.CANCELLED,
+        reason: reason || 'Cancelled by the client',
+      },
+    });
+    this.appointmentsService.announceChange(
+      { ...appointment, status: AppointmentStatus.CANCELLED }, appointment.status, 'client', undefined, reason,
+    );
+    return this.findVisibleAppointment(appointmentId);
+  }
+
+  /** A client may only open files kept on their own record. */
+  async openDocument(clientId: string, documentId: string) {
+    const document = await this.prisma.document.findFirst({
+      where: { id: documentId, clientId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!document) throw new NotFoundException('Document not found');
+    return this.documentsService.openForDownload(document.id);
+  }
+
+  private findVisibleAppointment(id: string) {
+    return this.prisma.appointment.findUnique({ where: { id }, select: APPOINTMENT_FIELDS });
   }
 
   async summary(clientId: string) {

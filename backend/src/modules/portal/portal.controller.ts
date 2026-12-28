@@ -4,14 +4,16 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Param,
   Post,
   Query,
   Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { IsEmail, IsOptional, IsString, MinLength, validateSync } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString, MinLength, validateSync } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
@@ -45,6 +47,20 @@ class VerifyOtpDto {
   @IsString()
   @MinLength(6)
   code!: string;
+
+  /** Set by the phone app, which keeps the token in the device keystore. */
+  @IsOptional()
+  @IsBoolean()
+  native?: boolean;
+}
+
+class CancelDto {
+  @IsString()
+  appointmentId!: string;
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
 
 class RescheduleDto {
@@ -91,7 +107,7 @@ export class PortalController {
   @Post('send-otp')
   async sendOtp(@Body() body: unknown) {
     const payload = assertValid(SendOtpDto, body);
-    return this.portalService.sendOtp(payload.phone, payload.email);
+    return this.portalService.sendOtp(payload.phone);
   }
 
   @Public()
@@ -101,7 +117,9 @@ export class PortalController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const payload = assertValid(VerifyOtpDto, body);
-    const result = await this.portalService.verifyOtp(payload.phone, payload.code);
+    const result = await this.portalService.verifyOtp(payload.phone, payload.code, payload.native);
+
+    if (payload.native) return { ok: true, token: result.token, user: result.user };
 
     const isProduction = this.configService.get<string>('NODE_ENV') === 'production';
 
@@ -146,6 +164,32 @@ export class PortalController {
   async getDocuments(@CurrentUser() user: { id: string; role: string }) {
     assertClientRole(user);
     return { ok: true, documents: await this.portalService.getDocuments(user.id) };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('documents/:id/download')
+  async downloadDocument(
+    @CurrentUser() user: { id: string; role: string },
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    assertClientRole(user);
+    const { doc, stream } = await this.portalService.openDocument(user.id, id);
+    response.set({
+      'Content-Type': doc.mimeType,
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(doc.originalName)}`,
+      'Cache-Control': 'private, no-store',
+    });
+    return new StreamableFile(stream);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('appointments/cancel')
+  async cancelAppointment(@CurrentUser() user: { id: string; role: string }, @Body() body: unknown) {
+    assertClientRole(user);
+    const payload = assertValid(CancelDto, body);
+    const updated = await this.portalService.cancelAppointment(user.id, payload.appointmentId, payload.reason);
+    return { ok: true, appointment: updated };
   }
 
   @UseGuards(JwtAuthGuard)

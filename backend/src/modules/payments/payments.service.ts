@@ -35,23 +35,29 @@ export class PaymentsService {
   async create(dto: CreatePaymentDto): Promise<Payment> {
     const appointment = await this.prisma.appointment.findUnique({ where: { id: dto.appointmentId } });
     if (!appointment) throw new BadRequestException('Appointment not found');
+    if (dto.clientId && dto.clientId !== appointment.clientId) {
+      throw new BadRequestException('This consultation belongs to a different client');
+    }
     return this.prisma.payment.create({
       data: {
         appointmentId: dto.appointmentId,
-        clientId: dto.clientId,
+        clientId: appointment.clientId,
         amount: dto.amount,
         method: dto.method as any,
         status: dto.status as any || 'PENDING',
         referenceNumber: dto.referenceNumber,
         notes: dto.notes,
+        // Revenue reports count payments by the day they were received.
+        paidAt: dto.paidAt ? new Date(dto.paidAt) : dto.status === PaymentStatus.PAID ? new Date() : undefined,
       },
       include: { client: true },
     });
   }
 
   async update(id: string, dto: UpdatePaymentDto): Promise<Payment> {
-    await this.findOne(id);
-    return this.prisma.payment.update({ where: { id }, data: dto, include: { client: true } });
+    const payment = await this.findOne(id);
+    const paidAt = dto.paidAt ?? (dto.status === PaymentStatus.PAID && !payment.paidAt ? new Date() : undefined);
+    return this.prisma.payment.update({ where: { id }, data: { ...dto, paidAt }, include: { client: true } });
   }
 
   async getTotalRevenue(startDate?: string, endDate?: string): Promise<{ total: number; count: number }> {
