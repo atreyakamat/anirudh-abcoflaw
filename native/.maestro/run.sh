@@ -25,9 +25,4 @@ if [ "$status" -ne 0 ]; then
   maestro hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText|resource-id)" : "[^"]+"' | sort -u | head -80 || true
   tail -n 60 maestro-output/logcat.txt
 fi
-# TEMPORARY while the flows are being written: small copies of the screens in the log.
-command -v convert >/dev/null || sudo apt-get install -y -qq imagemagick >/dev/null
-find maestro-output -name '*.png' | sort | while read -r shot; do
-  echo "SHOT $(basename "$shot") $(convert "$shot" -resize 360x -quality 50 jpg:- | base64 -w0)"
-done
 exit $status
