@@ -13,7 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { IsBoolean, IsEmail, IsOptional, IsString, MinLength, validateSync } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsOptional, IsString, Matches, MinLength, validateSync } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
@@ -52,6 +52,18 @@ class VerifyOtpDto {
   @IsOptional()
   @IsBoolean()
   native?: boolean;
+}
+
+class BookDto {
+  @IsString()
+  @MinLength(10)
+  description!: string;
+
+  @IsDateString()
+  preferredDate!: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  preferredTime!: string;
 }
 
 class CancelDto {
@@ -181,6 +193,13 @@ export class PortalController {
       'Cache-Control': 'private, no-store',
     });
     return new StreamableFile(stream);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('appointments')
+  async bookAppointment(@CurrentUser() user: { id: string; role: string }, @Body() body: unknown) {
+    assertClientRole(user);
+    return this.portalService.bookAppointment(user.id, assertValid(BookDto, body));
   }
 
   @UseGuards(JwtAuthGuard)

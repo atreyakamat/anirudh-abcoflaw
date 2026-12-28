@@ -63,14 +63,11 @@ export class BlogsService {
 
   async findBySlug(slug: string): Promise<BlogPost> {
     const post = await this.prisma.blogPost.findFirst({
-      where: { slug, deletedAt: null },
+      // Public address: a draft must look like it does not exist.
+      where: { slug, status: BlogPostStatus.PUBLISHED, deletedAt: null },
       include: { author: { select: { id: true, firstName: true, lastName: true } }, category: true, tags: { include: { tag: true } } },
     });
     if (!post) throw new NotFoundException('Blog post not found');
-    if (post.status !== BlogPostStatus.PUBLISHED) {
-      const admin = await this.prisma.user.findFirst({ where: { role: 'ADMIN' } });
-      if (!admin) throw new NotFoundException('Blog post not published');
-    }
     await this.prisma.blogPost.update({ where: { id: post.id }, data: { viewCount: { increment: 1 } } });
     return post;
   }

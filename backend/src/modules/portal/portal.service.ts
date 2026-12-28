@@ -13,7 +13,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { randomInt } from 'node:crypto';
-import { AppointmentStatus, Client } from '@prisma/client';
+import { AppointmentStatus, BookingSource, Client } from '@prisma/client';
 import { phoneKey, whatsAppNumber } from '../../common/utils/phone.js';
 import { WhatsAppService } from '../whatsapp/whatsapp.service.js';
 import { AppointmentsService } from '../appointments/appointments.service.js';
@@ -265,6 +265,18 @@ export class PortalService {
 
     this.appointmentsService.announceChange(updated, appointment.status, 'client', undefined, reason);
     return this.findVisibleAppointment(appointmentId);
+  }
+
+  /** A signed-in client books for themselves, so the office sees the request on the file it already keeps. */
+  async bookAppointment(clientId: string, booking: { description: string; preferredDate: string; preferredTime: string }) {
+    const { id } = await this.appointmentsService.create({
+      description: booking.description,
+      preferredDate: booking.preferredDate,
+      preferredTime: booking.preferredTime,
+      clientId,
+      source: BookingSource.CLIENT_PORTAL,
+    });
+    return this.findVisibleAppointment(id);
   }
 
   async cancelAppointment(clientId: string, appointmentId: string, reason?: string) {

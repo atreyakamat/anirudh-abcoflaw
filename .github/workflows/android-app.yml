@@ -1,0 +1,148 @@
+name: Android app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Check and build the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Install, typecheck and test
+        working-directory: native
+        run: npm ci && npm run check
+
+      - name: Build
+        working-directory: native
+        env:
+          CI: 1
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          mkdir -p ../../out
+          # One file per processor type keeps the phone's download to about a third of a file for all of them.
+          for abi in arm64-v8a x86_64; do
+            ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=$abi
+            mv app/build/outputs/apk/release/app-release.apk ../../out/ab-co-legal-$abi.apk
+          done
+          ls -lh ../../out
+
+      # Signed with Android's public debug key: fine for testing, not for the Play Store.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ab-co-legal-android
+          path: out/ab-co-legal-arm64-v8a.apk
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: out/ab-co-legal-x86_64.apk
+          retention-days: 7
+
+  emulator:
+    name: Try it on an emulator with the real API
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: law_practice_crm
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # Throwaway values for the test database above. Nothing here is a real secret.
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/law_practice_crm?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/law_practice_crm
+      JWT_SECRET: ci-only-access-token-signing-key-0001
+      JWT_REFRESH_SECRET: ci-only-refresh-token-signing-key-0002
+      JWT_EXPIRES_IN: 15m
+      THROTTLE_LIMIT: 5000
+      MAESTRO_CLI_NO_ANALYTICS: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+          path: out
+
+      - name: Start the API with demo data
+        run: |
+          npm ci
+          npm run db:generate
+          npm run build -w backend
+          npm run prisma:migrate -w backend
+          npm run db:seed
+          npm run start:prod -w backend > backend.log 2>&1 &
+          timeout 120 bash -c 'until curl -fs http://localhost:3001/api/v1/health/ready; do sleep 1; done' || (cat backend.log; exit 1)
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Walk through the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: native/.maestro/run.sh out/ab-co-legal-x86_64.apk
+
+      - name: Show the API log
+        if: failure()
+        run: grep -v "prisma:query" backend.log | tail -n 100
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screens
+          path: maestro-output
+          retention-days: 14

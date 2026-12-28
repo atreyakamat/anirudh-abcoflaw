@@ -1,0 +1,68 @@
+appId: com.abcoflaw.app
+name: A client signs in, books a consultation and signs out
+---
+- launchApp:
+    clearState: true
+- tapOn: 'I am a client'
+- tapOn:
+    id: 'Practice address'
+- inputText: '10.0.2.2:3001'
+- tapOn: 'Connect'
+- assertVisible: 'Client sign-in'
+- tapOn:
+    id: 'Phone number'
+- inputText: '9876543210'
+- hideKeyboard
+- tapOn: 'Send me a code'
+- extendedWaitUntil:
+    visible: 'Enter the six-digit code we sent you.'
+    timeout: 15000
+- tapOn:
+    id: 'Code'
+- inputText: '123456'
+- hideKeyboard
+- tapOn: 'Sign in'
+- extendedWaitUntil:
+    visible: 'Hello, Rahul'
+    timeout: 20000
+- takeScreenshot: 05-client-home
+- tapOn: 'Book a consultation'
+- tapOn: 'Business & Commercial Advisory'
+- tapOn:
+    id: 'What it is about'
+- inputText: 'Emulator test booking'
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Next month'
+    centerElement: true
+- tapOn: 'Next month'
+- scrollUntilVisible:
+    element: 'Wed, .*'
+    centerElement: true
+- tapOn:
+    text: 'Wed, .*'
+    index: 1
+- scrollUntilVisible:
+    element: '11:00 AM'
+    centerElement: true
+- tapOn: '11:00 AM'
+- takeScreenshot: 06-client-booking
+- tapOn: 'Send the request'
+- extendedWaitUntil:
+    visible: 'Request sent'
+    timeout: 15000
+- takeScreenshot: 07-client-sent
+- tapOn: 'Done'
+- assertVisible: 'Being reviewed'
+- tapOn: 'Documents.*'
+- assertVisible: 'Files you share with the office.*'
+- tapOn: 'Account.*'
+- assertVisible: 'Rahul Gupta'
+- takeScreenshot: 08-client-account
+- scrollUntilVisible:
+    element: 'Sign out'
+- tapOn: 'Sign out'
+- tapOn:
+    text: 'Sign out'
+    below: 'Sign out\?'
+- assertVisible: 'I am a client'

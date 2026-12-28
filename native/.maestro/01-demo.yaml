@@ -1,0 +1,29 @@
+appId: com.abcoflaw.app
+name: The demo works with no server
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'AB & Co. Legal'
+- takeScreenshot: 01-welcome
+- tapOn: 'Try the demo'
+- tapOn: 'Lawyer'
+- assertVisible: "Today's consultations"
+- takeScreenshot: 02-demo-today
+- scrollUntilVisible:
+    element: 'Meera Example'
+- tapOn: 'Meera Example'
+- assertVisible: 'Awaiting lawyer'
+- takeScreenshot: 03-demo-consultation
+- tapOn: 'Confirm'
+- assertVisible: 'Mark as upcoming'
+- back
+- tapOn: 'More.*'
+- takeScreenshot: 04-demo-more
+- scrollUntilVisible:
+    element: 'Leave the demo'
+- tapOn: 'Leave the demo'
+- tapOn:
+    text: 'Leave the demo'
+    index: 0
+    below: 'Leave the demo\?'
+- assertVisible: 'I am a client'

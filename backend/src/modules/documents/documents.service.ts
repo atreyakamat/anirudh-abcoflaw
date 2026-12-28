@@ -36,6 +36,15 @@ function sanitiseFilename(originalName: string): string {
   return `${safeBase}${ext}`;
 }
 
+/** Some apps send file names percent-encoded; show "Sale deed.pdf", not "Sale%20deed.pdf". */
+export function displayName(name: string): string {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
 /** True when the file's leading bytes match the type the client claimed (mimetype headers are spoofable). */
 export function matchesDeclaredType(buffer: Buffer, type: DocumentType): boolean {
   const startsWith = (...bytes: number[]) => bytes.every((byte, i) => buffer[i] === byte);
@@ -122,7 +131,7 @@ export class DocumentsService {
         clientId,
         userId,
         appointmentId,
-        originalName: file.originalname, // preserve display name in DB
+        originalName: displayName(file.originalname),
         fileName,
         filePath,
         fileSize: file.size,
