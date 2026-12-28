@@ -1,4 +1,4 @@
-import { clientMessage, clock, describeMatter, friendlyDate, matter, monthCells, rupees, shiftMonth, slotsBetween, startsAt, today, whatsAppLink, when } from '../src/lib/format';
+import { clientMessage, clock, describeMatter, friendlyDate, matter, monthCells, rupees, shiftMonth, shortRef, slotsBetween, startsAt, today, whatsAppLink, when } from '../src/lib/format';
 import { parseServer } from '../src/lib/server';
 
 describe('dates', () => {
@@ -40,6 +40,7 @@ it('prepares a WhatsApp message to the right number', () => {
   const text = clientMessage({ status: 'CONFIRMED', preferredDate: '2030-01-07', preferredTime: '10:00', referenceNumber: 'R1', client: { firstName: 'Asha' } } as never);
   expect(text).toBe('Hello Asha, your consultation is confirmed for Mon, 7 Jan 2030 at 10:00 AM. Reference: R1. AB & Co. Legal');
   expect(whatsAppLink('+91-90000 00001')).toBe('https://wa.me/919000000001');
+  expect([shortRef('cmy6pugl20004k7a9riesnnnn'), shortRef('DEMO-103')]).toEqual(['RIESNNNN', 'DEMO-103']);
   expect(whatsAppLink('12')).toBeNull();
 });
 

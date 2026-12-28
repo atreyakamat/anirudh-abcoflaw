@@ -27,7 +27,7 @@ export default function Welcome() {
     <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={{ flexGrow: 1 }}>
       <View style={{ backgroundColor: theme.header, padding: space.lg, paddingTop: top + space.xl * 2, paddingBottom: space.xl, gap: space.sm }}>
         <Scale size={44} color={theme.headerGold} strokeWidth={1.6} />
-        <Text variant="title" color={theme.onHeader} style={{ fontSize: 36, lineHeight: 42 }}>AB & Co. Legal</Text>
+        <Text variant="title" color={theme.onHeader} style={{ fontSize: 36, lineHeight: 50 }}>AB & Co. Legal</Text>
         <Text color={theme.onHeader}>Consultations, documents and updates in one place.</Text>
       </View>
       <View style={{ padding: space.lg, paddingBottom: space.lg + bottom, gap: space.md }}>

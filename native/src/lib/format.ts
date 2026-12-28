@@ -87,6 +87,9 @@ export const describeMatter = (area: string, mode: string, text: string) =>
 export const fullName = (person?: { firstName: string; lastName: string } | null) =>
   person ? `${person.firstName} ${person.lastName}`.trim() : 'Unknown client';
 
+/** The server's references are 25 letters long. The last eight are enough to read out, and search finds them. */
+export const shortRef = (reference: string) => (reference.length > 16 ? reference.slice(-8).toUpperCase() : reference);
+
 export const METHODS: Record<PaymentMethod, string> = { GPAY: 'Google Pay', CASH: 'Cash', BANK_TRANSFER: 'Bank transfer' };
 
 export const sentence = (code: string) => {
@@ -106,7 +109,7 @@ export function clientMessage(appointment: Appointment): string {
   const { status, preferredDate, preferredTime, referenceNumber, client } = appointment;
   const time = `${longDate(preferredDate)} at ${clock(preferredTime)}`;
   const hello = `Hello ${client?.firstName ?? ''}`.trim();
-  const tail = `Reference: ${referenceNumber}. AB & Co. Legal`;
+  const tail = `Reference: ${shortRef(referenceNumber)}. AB & Co. Legal`;
   switch (status) {
     case 'CONFIRMED':
     case 'UPCOMING':

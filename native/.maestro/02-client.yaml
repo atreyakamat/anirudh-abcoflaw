@@ -59,6 +59,24 @@ name: A client signs in, books a consultation and signs out
 - assertVisible: 'Being reviewed'
 - tapOn: 'Documents.*'
 - assertVisible: 'Files you share with the office.*'
+- tapOn: 'Add a file'
+- extendedWaitUntil:
+    visible: 'emulator-test.*'
+    timeout: 20000
+- takeScreenshot: 08-file-picker
+- tapOn: 'emulator-test.*'
+- extendedWaitUntil:
+    visible: 'emulator test.pdf|emulator-test.pdf'
+    timeout: 20000
+- assertVisible: 'Files you share with the office.*'
+- takeScreenshot: 08-client-documents
+# Downloads the file again with the client's own sign-in and hands it to Android.
+- tapOn: 'emulator-test.pdf'
+- extendedWaitUntil:
+    notVisible: 'Files you share with the office.*'
+    timeout: 20000
+- takeScreenshot: 08-file-opened
+- back
 - tapOn: 'Account.*'
 - assertVisible: 'Rahul Gupta'
 - takeScreenshot: 08-client-account

@@ -9,6 +9,9 @@ adb shell settings put global hide_error_dialogs 1
 # The first start after installing is slow; do it before the clock starts running.
 adb shell monkey -p com.abcoflaw.app -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 25
+printf '%%PDF-1.4\n%%%%EOF\n' > /tmp/emulator-test.pdf
+adb push /tmp/emulator-test.pdf /sdcard/Download/ >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/emulator-test.pdf >/dev/null
 adb logcat -c
 mkdir -p maestro-output
 status=0

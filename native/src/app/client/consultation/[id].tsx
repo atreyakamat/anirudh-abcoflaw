@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CalendarClock } from 'lucide-react-native';
 import { isOpen } from '../../../lib/flow';
-import { clock, longDate, matter } from '../../../lib/format';
+import { clock, longDate, matter, shortRef } from '../../../lib/format';
 import { useGet, useRefresh, useSend } from '../../../lib/hooks';
 import type { Appointment, AppointmentStatus, Doc } from '../../../lib/types';
 import { useAsk } from '../../../ui/ask';
@@ -51,7 +51,7 @@ export default function Consultation() {
               <Card>
                 {area ? <Text variant="label" color={theme.gold}>{area}</Text> : null}
                 <Text>{text}</Text>
-                <Text variant="small" color={theme.muted}>{[mode, `Reference ${a.referenceNumber}`].filter(Boolean).join('. ')}</Text>
+                <Text variant="small" color={theme.muted}>{[mode, `Reference ${shortRef(a.referenceNumber)}`].filter(Boolean).join('. ')}</Text>
               </Card>
               {isOpen(a.status) ? (
                 <>

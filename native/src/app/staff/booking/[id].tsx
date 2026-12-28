@@ -3,7 +3,7 @@ import { Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CalendarClock, IndianRupee, Mail, MessageCircle, Phone } from 'lucide-react-native';
 import { actionsFor, can, isOpen, STATUS, type FlowAction } from '../../../lib/flow';
-import { clientMessage, clock, friendlyDate, fullName, longDate, matter, METHODS, rupees, sentence, whatsAppLink, when } from '../../../lib/format';
+import { clientMessage, clock, friendlyDate, fullName, longDate, matter, METHODS, rupees, sentence, shortRef, whatsAppLink, when } from '../../../lib/format';
 import { useGet, useRefresh, useSend } from '../../../lib/hooks';
 import type { Appointment } from '../../../lib/types';
 import { useSession } from '../../../state/session';
@@ -78,7 +78,7 @@ export default function BookingDetail() {
               <Card>
                 {area ? <Text variant="label" color={theme.gold}>{area}</Text> : null}
                 <Text>{text}</Text>
-                <Text variant="small" color={theme.muted}>{[mode, `Reference ${a.referenceNumber}`].filter(Boolean).join('. ')}</Text>
+                <Text variant="small" color={theme.muted}>{[mode, `Reference ${shortRef(a.referenceNumber)}`].filter(Boolean).join('. ')}</Text>
               </Card>
 
               {a.client ? (

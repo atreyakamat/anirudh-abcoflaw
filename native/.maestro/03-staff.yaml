@@ -25,6 +25,10 @@ name: The desk sends the client's request on and the lawyer confirms it
     visible: 'Hello, Priya'
     timeout: 20000
 - takeScreenshot: 09-desk-today
+- tapOn: 'Turn on alerts'
+- extendedWaitUntil:
+    notVisible: 'Turn on alerts'
+    timeout: 15000
 - tapOn: 'Alerts.*'
 - assertVisible: 'New consultation request'
 - takeScreenshot: 10-desk-alerts

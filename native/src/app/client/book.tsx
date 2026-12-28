@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { clock, describeMatter, longDate } from '../../lib/format';
+import { clock, describeMatter, longDate, shortRef } from '../../lib/format';
 import { useSend } from '../../lib/hooks';
 import { MODES, PRACTICE_AREAS } from '../../lib/practice';
 import type { Appointment } from '../../lib/types';
@@ -30,7 +30,7 @@ export default function Book() {
       <Screen footer={<Button label="Done" onPress={() => router.back()} />}>
         <Text variant="title">Request sent</Text>
         <Text>{longDate(slot.day)} at {clock(slot.time)}</Text>
-        <Text color={theme.muted}>The office checks this time and confirms it. Your reference is {send.data.referenceNumber}.</Text>
+        <Text color={theme.muted}>The office checks this time and confirms it. Your reference is {shortRef(send.data.referenceNumber)}.</Text>
       </Screen>
     );
   }
