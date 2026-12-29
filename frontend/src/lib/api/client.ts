@@ -189,6 +189,9 @@ export const api = {
     reschedule: (data: { appointmentId: string; preferredDate: string; preferredTime: string; reason?: string }) =>
       apiClient.post('/portal/appointments/reschedule', data),
   },
+  contact: {
+    send: (data: { name: string; email: string; phone?: string; message: string }) => apiClient.post('/contact', data),
+  },
   automations: {
     list: () => apiClient.get('/automations'),
     logs: () => apiClient.get('/automations/logs'),
