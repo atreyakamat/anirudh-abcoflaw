@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { openSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 
-const { SUPABASE_URL, SUPABASE_PUBLIC_KEY, SCHEDULER_SECRET } = process.env;
+const { SUPABASE_URL, SUPABASE_PUBLIC_KEY, SUPABASE_SECRET_KEY, SCHEDULER_SECRET } = process.env;
 assert.match(new URL(SUPABASE_URL).hostname, /^(127\.0\.0\.1|localhost)$/, 'This check is only for a Supabase on this computer');
 const API = 'http://localhost:3001/api/v1';
 const PDF = Buffer.from('%PDF-1.4\n% made-up file for a test\n%%EOF');
@@ -57,7 +57,7 @@ try {
   assert.deepEqual(Buffer.from(await opened.response.arrayBuffer()), PDF);
   passed('a client file is saved and opens again unchanged');
 
-  const listed = await fetch(`${SUPABASE_URL}/storage/v1/object/list/client-files`, { method: 'POST', headers: { apikey: process.env.SUPABASE_SECRET_KEY, Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: client.id }) });
+  const listed = await fetch(`${SUPABASE_URL}/storage/v1/object/list/client-files`, { method: 'POST', headers: { apikey: SUPABASE_SECRET_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: client.id }) });
   const [stored] = await listed.json();
   assert.ok(stored?.name, 'the file is not in the Supabase bucket');
   assert.ok(!stored.name.includes('Sale'), 'the stored name gives the file name away');

@@ -82,5 +82,5 @@ test("the front desk never receives the lawyer's private notes", async ({ playwr
 test('files are not accepted from someone who has not signed in', async ({ playwright }) => {
   const request = await playwright.request.newContext();
   const file = { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
-  expect((await request.post(`${API}/files/upload`, { multipart: { file } })).status()).toBe(401);
+  expect((await request.post(`${API}/documents/upload`, { multipart: { file } })).status()).toBe(401);
 });
