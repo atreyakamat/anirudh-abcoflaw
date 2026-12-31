@@ -36,13 +36,23 @@ jobs:
         working-directory: native
         run: npm ci && npm run check
 
+      # Lets staff phones be told right away. Pull requests from outside, and practices without Firebase, build without it.
+      - name: Connect the practice's Firebase, if there is one
+        env:
+          FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$FIREBASE" ]; then
+            printf '%s' "$FIREBASE" > native/google-services.json
+            echo "GOOGLE_SERVICES_JSON=./google-services.json" >> "$GITHUB_ENV"
+          fi
+
       # The native build takes most of the time and only changes with these files.
       - name: Reuse the last build if the app has not changed
         id: built
         uses: actions/cache@v4
         with:
           path: out
-          key: apk-${{ hashFiles('native/src/**', 'native/assets/**', 'native/package-lock.json', 'native/app.json', 'native/app.config.js') }}
+          key: apk-${{ hashFiles('native/src/**', 'native/assets/**', 'native/package-lock.json', 'native/app.json', 'native/app.config.js', 'native/google-services.json') }}
 
       - name: Build
         if: steps.built.outputs.cache-hit != 'true'

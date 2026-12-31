@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { DocumentsController } from './documents.controller.js';
+import { DocumentStorage } from './document-storage.js';
 import { DocumentsService } from './documents.service.js';
 
 @Module({
   controllers: [DocumentsController],
-  providers: [DocumentsService],
+  providers: [DocumentsService, DocumentStorage],
   exports: [DocumentsService],
 })
 export class DocumentsModule {}

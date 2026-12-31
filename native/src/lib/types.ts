@@ -187,6 +187,17 @@ export interface Workflow {
   status: 'ACTIVE' | 'INACTIVE';
 }
 
+export interface AutomationSwitch {
+  id: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+  missing: string | null;
+  sentCount: number;
+  failedCount: number;
+  lastSentAt: string | null;
+}
+
 export interface OutboxEvent {
   id: string;
   eventType: string;

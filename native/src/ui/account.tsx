@@ -28,16 +28,22 @@ export function AccountSettings() {
   const ask = useAsk();
   const { user, isDemo, server, lockOn, setLock, signOut } = useSession();
   const [alertsOn, setAlertsOn] = useState(false);
+  const [pushOn, setPushOn] = useState(false);
   const [problem, setProblem] = useState('');
   const isStaff = user?.role !== 'CLIENT';
 
-  useEffect(() => void read<boolean>('phoneAlerts').then((on) => setAlertsOn(Boolean(on))), []);
+  const showAlerts = async () => {
+    const [on, push] = await Promise.all([read<boolean>('phoneAlerts'), read<boolean>('pushOn')]);
+    setAlertsOn(Boolean(on));
+    setPushOn(Boolean(push));
+  };
+  useEffect(() => void showAlerts(), []);
 
   const changeAlerts = async (on: boolean) => {
     setProblem('');
     if (!on) await turnOffAlerts();
     const allowed = on && (await turnOnAlerts(isStaff));
-    setAlertsOn(allowed);
+    await showAlerts();
     if (on && !allowed) setProblem("Alerts are off for this app in your phone's settings. Turn them on there first.");
   };
   const changeLock = async (on: boolean) => {
@@ -53,7 +59,7 @@ export function AccountSettings() {
       {problem ? <Notice tone="warn" text={problem} /> : null}
       {!isDemo && Platform.OS !== 'web' ? (
         <Card>
-          <Toggle label="Phone alerts" text={isStaff ? 'New bookings and changes, checked about every 15 minutes' : 'A day before and two hours before a consultation'} value={alertsOn} onChange={(on) => void changeAlerts(on)} />
+          <Toggle label="Phone alerts" text={isStaff ? (pushOn ? 'New bookings and changes, right away' : 'New bookings and changes, within about 15 minutes') : 'A day before and two hours before a consultation'} value={alertsOn} onChange={(on) => void changeAlerts(on)} />
           <Toggle label="Lock the app" text="Ask for your fingerprint or screen lock after a minute away" value={lockOn} onChange={(on) => void changeLock(on)} />
         </Card>
       ) : null}

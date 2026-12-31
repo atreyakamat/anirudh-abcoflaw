@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useQueryClient } from '@tanstack/react-query';
 import { request, restore, setDemoServer, setServer, setSession, whenSignedOut, type Session } from '../lib/api';
-import { turnOffAlerts } from '../lib/alerts';
+import { refreshStaffAlerts, turnOffAlerts } from '../lib/alerts';
 import { DEMO_CLIENT, DEMO_STAFF, demoServer, resetDemo } from '../lib/demo';
 import { forgetFiles } from '../lib/files';
 import { read, write } from '../lib/storage';
@@ -88,6 +88,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setLocked(Boolean(lock && saved));
       setCurrent(saved);
       setReady(true);
+      if (saved && saved.user.role !== 'CLIENT') void refreshStaffAlerts().catch(() => {});
     })();
   }, [close]);
 

@@ -85,3 +85,11 @@ backups/*.sql
 mobile/dist/
 mobile/android/local.properties
 mobile/www/config.js
+
+# Firebase settings for the phone app
+native/google-services.json
+
+# Supabase check in GitHub Actions
+.supabase-ci/
+api.log
+scheduler.ci.sql

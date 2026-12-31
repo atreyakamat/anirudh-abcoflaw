@@ -220,33 +220,35 @@ export class AppointmentsService {
         },
       });
 
-      // Persist durable Transactional Outbox event atomically with appointment
+      // Queued with the booking, so n8n never misses one. Without an n8n address nothing would ever collect it.
       const eventId = `evt_${crypto.randomUUID()}`;
-      await tx.automationEvent.create({
-        data: {
-          eventId,
-          eventType: 'appointment.created',
-          aggregateType: 'APPOINTMENT',
-          aggregateId: appointment.id,
-          payload: {
+      if (process.env.N8N_WEBHOOK_URL) {
+        await tx.automationEvent.create({
+          data: {
             eventId,
-            appointmentId: appointment.id,
-            referenceNumber: appointment.referenceNumber,
-            description: appointment.description,
-            preferredDate: appointment.preferredDate,
-            preferredTime: appointment.preferredTime,
-            client: appointment.client ? {
-              id: appointment.client.id,
-              firstName: appointment.client.firstName,
-              lastName: appointment.client.lastName,
-              email: appointment.client.email,
-              phone: appointment.client.phone,
-            } : null,
+            eventType: 'appointment.created',
+            aggregateType: 'APPOINTMENT',
+            aggregateId: appointment.id,
+            payload: {
+              eventId,
+              appointmentId: appointment.id,
+              referenceNumber: appointment.referenceNumber,
+              description: appointment.description,
+              preferredDate: appointment.preferredDate,
+              preferredTime: appointment.preferredTime,
+              client: appointment.client ? {
+                id: appointment.client.id,
+                firstName: appointment.client.firstName,
+                lastName: appointment.client.lastName,
+                email: appointment.client.email,
+                phone: appointment.client.phone,
+              } : null,
+            },
+            status: 'PENDING',
+            nextAttemptAt: new Date(),
           },
-          status: 'PENDING',
-          nextAttemptAt: new Date(),
-        },
-      });
+        });
+      }
 
       return { appointment, eventId };
     }, { timeout: 20000 });

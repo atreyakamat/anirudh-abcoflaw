@@ -33,3 +33,9 @@ it('hands out copies, so screens cannot change the data', () => {
   page.items[0].status = 'ARCHIVED';
   expect(desk(`/appointments/${page.items[0].id}`).status).not.toBe('ARCHIVED');
 });
+
+it('keeps an automation off once it is switched off', () => {
+  desk('/automations/switches/client-reminders', { method: 'PUT', body: { enabled: false } });
+  const off = desk('/automations/switches').filter((item: { enabled: boolean }) => !item.enabled);
+  expect(off.map((item: { id: string }) => item.id)).toEqual(['client-reminders']);
+});

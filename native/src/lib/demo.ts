@@ -2,7 +2,7 @@ import { ApiError, type RequestOptions } from './api';
 import { TRANSITIONS, isOpen } from './flow';
 import { describeMatter, today } from './format';
 import type {
-  Alert, Appointment, AppointmentStatus, AuditEntry, Client, Doc, Faq, Page, Payment, Person, Post, Setting, StaffMember, StaffRole,
+  Alert, Appointment, AutomationSwitch, AppointmentStatus, AuditEntry, Client, Doc, Faq, Page, Payment, Person, Post, Setting, StaffMember, StaffRole,
 } from './types';
 
 /**
@@ -76,6 +76,15 @@ function build() {
   const staff: StaffMember[] = (Object.keys(DEMO_STAFF) as StaffRole[]).map((role) => ({
     ...DEMO_STAFF[role], role, username: role.toLowerCase(), isActive: true,
   }));
+  const automation = (id: string, title: string, description: string, sentCount: number): AutomationSwitch => ({
+    id, title, description, enabled: true, missing: null, sentCount, failedCount: 0, lastSentAt: sentCount ? ago(3) : null,
+  });
+  const switches = [
+    automation('staff-alerts', 'Booking alerts for staff', 'New requests, changes and cancellations reach staff phones right away.', 12),
+    automation('enquiry-alerts', 'Website enquiry alerts', "A message sent through the contact form reaches the front desk's phones right away.", 4),
+    automation('client-updates', 'Booking messages to clients', 'Clients get a WhatsApp message when staff confirm, move, decline or cancel.', 9),
+    automation('client-reminders', 'Consultation reminders', 'Clients get one WhatsApp reminder before a confirmed consultation.', 6),
+  ];
   const settings: Setting[] = [
     { key: 'office_hours_start', value: '10:00', category: 'office_hours', isPublic: true },
     { key: 'office_hours_end', value: '17:00', category: 'office_hours', isPublic: true },
@@ -87,7 +96,7 @@ function build() {
     { id: 'demo-l1', action: 'STATUS_CHANGE', entity: 'APPOINTMENT', createdAt: ago(3), user: DEMO_STAFF.LAWYER },
     { id: 'demo-l2', action: 'CREATE', entity: 'PAYMENT', createdAt: ago(20), user: DEMO_STAFF.RECEPTIONIST },
   ];
-  return { clients, appointments, payments, documents, alerts, posts, faqs, staff, settings, audit };
+  return { clients, appointments, payments, documents, alerts, posts, faqs, staff, settings, audit, switches };
 }
 
 let db = build();
@@ -319,7 +328,11 @@ function staffSide(path: string, options: RequestOptions, me: Person): unknown {
     case 'audit-logs':
       return page(db.audit);
     case 'automations':
-      if (key === 'outbox') return page([{ id: 'demo-o1', eventType: 'appointment.created', status: 'COMPLETED', attemptCount: 1, createdAt: ago(1) }]);
+      if (key === 'outbox') return page([]);
+      if (key === 'switches') {
+        if (reads) return db.switches;
+        return Object.assign(db.switches.find((s) => s.id === action) ?? fail('Not found', 404), body);
+      }
       return [];
     case 'search': {
       const q = String(query.q ?? '');

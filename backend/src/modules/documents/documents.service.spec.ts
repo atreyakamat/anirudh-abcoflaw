@@ -1,5 +1,6 @@
 import { DocumentType } from '@prisma/client';
-import { displayName, matchesDeclaredType, resolveInsideUploads } from './documents.service.js';
+import { resolveInsideUploads } from './document-storage.js';
+import { displayName, matchesDeclaredType } from './documents.service.js';
 
 describe('matchesDeclaredType', () => {
   it('accepts real signatures', () => {

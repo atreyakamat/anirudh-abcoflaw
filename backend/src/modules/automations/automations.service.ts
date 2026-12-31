@@ -171,8 +171,13 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
   // Transactional Outbox Dispatcher with Backoff, HMAC & Idempotency
   // ---------------------------------------------------------------------------
 
+  /** n8n is an extra for calendar sync or AI. Without its address nothing is queued for it and nothing is sent. */
+  get isConnected(): boolean {
+    return Boolean(this.configService.get<string>('N8N_WEBHOOK_URL'));
+  }
+
   async processOutbox(): Promise<void> {
-    if (this.isProcessing) return;
+    if (this.isProcessing || !this.isConnected) return;
     this.isProcessing = true;
 
     try {
@@ -190,7 +195,7 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      const n8nBaseUrl = this.configService.get<string>('N8N_WEBHOOK_URL') || 'http://localhost:5678/webhook/appointment-created';
+      const n8nBaseUrl = this.configService.getOrThrow<string>('N8N_WEBHOOK_URL');
       const webhookSecret = this.configService.get<string>('N8N_WEBHOOK_SECRET', 'dev-webhook-secret');
 
       for (const event of pendingEvents) {

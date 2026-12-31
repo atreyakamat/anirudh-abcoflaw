@@ -40,7 +40,7 @@ npm run check      # types and unit tests
 
 - Tokens live in the Android keystore. Staff access lasts 15 minutes and renews itself; a client signs in again after seven days.
 - Case files are downloaded only when opened, kept in the app's private cache and wiped at every start and sign-out.
-- Lock-screen alerts never name a client. An optional lock asks for a fingerprint or the phone's screen lock.
+- Staff alerts come through Firebase right away when the build and the server are connected to it (`docs/SUPABASE_SETUP.md`), and from a check about every 15 minutes otherwise. Lock-screen alerts never name a client. An optional lock asks for a fingerprint or the phone's screen lock.
 - Android backups are off, so nothing is copied to a Google account.
 
 ## Where things are

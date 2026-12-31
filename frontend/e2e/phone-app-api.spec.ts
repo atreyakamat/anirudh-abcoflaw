@@ -67,3 +67,20 @@ test('a phone session renews once per token, ends at sign-out, and changes are l
     expect(log.map((entry: { userId: string }) => entry.userId)).toContain(desk.user.id);
   }).toPass({ timeout: 10_000 });
 });
+
+test("the front desk never receives the lawyer's private notes", async ({ playwright }) => {
+  const request = await playwright.request.newContext();
+  const [desk, lawyer] = [await staff(request, 'receptionist'), await staff(request, 'lawyer')];
+  const { items } = (await (await request.get(`${API}/appointments?limit=1`, { headers: desk.headers })).json()).data;
+  const path = `${API}/appointments/${items[0].id}`;
+  const secret = `private note ${Date.now()}`;
+  expect((await request.post(`${path}/notes`, { headers: lawyer.headers, data: { content: secret } })).status()).toBe(201);
+  expect(await (await request.get(path, { headers: lawyer.headers })).text()).toContain(secret);
+  expect(await (await request.get(path, { headers: desk.headers })).text()).not.toContain(secret);
+});
+
+test('files are not accepted from someone who has not signed in', async ({ playwright }) => {
+  const request = await playwright.request.newContext();
+  const file = { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
+  expect((await request.post(`${API}/files/upload`, { multipart: { file } })).status()).toBe(401);
+});

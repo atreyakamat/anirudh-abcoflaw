@@ -22,6 +22,8 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
 import { ContactModule } from './modules/contact/contact.module.js';
 import { ClientUpdatesModule } from './modules/client-updates/client-updates.module.js';
+import { SwitchesModule } from './modules/switches/switches.module.js';
+import { PrivateNotesInterceptor } from './common/interceptors/private-notes.interceptor.js';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { PortalModule } from './modules/portal/portal.module.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -80,6 +82,7 @@ import { HealthModule } from './health/health.module.js';
     PortalModule,
     ContactModule,
     ClientUpdatesModule,
+    SwitchesModule,
     AutomationsModule,
     HealthModule,
   ],
@@ -91,6 +94,10 @@ import { HealthModule } from './health/health.module.js';
     {
       provide: APP_INTERCEPTOR,
       useClass: AuditInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: PrivateNotesInterceptor,
     },
   ],
 })

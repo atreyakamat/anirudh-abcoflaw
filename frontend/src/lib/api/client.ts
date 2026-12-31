@@ -217,6 +217,8 @@ export const api = {
     send: (data: { name: string; email: string; phone?: string; message: string }) => apiClient.post('/contact', data),
   },
   automations: {
+    switches: () => apiClient.get('/automations/switches'),
+    setSwitch: (id: string, enabled: boolean) => apiClient.put(`/automations/switches/${id}`, { enabled }),
     list: () => apiClient.get('/automations'),
     logs: () => apiClient.get('/automations/logs'),
     toggle: (id: string) => apiClient.post(`/automations/${id}/toggle`),

@@ -50,6 +50,22 @@ test.describe('Staff lists', () => {
     await expect(page.getByText('Appointment Created Notification & Intake').first()).toBeVisible();
   });
 
+  test('an automation is switched off, stays off, and is closed to the front desk', async ({ page }) => {
+    await page.request.post(`${API}/auth/login`, { data: admin });
+    await page.goto('/automations');
+    const reminders = page.getByRole('switch', { name: 'Consultation reminders' });
+    await expect(reminders).toBeChecked();
+    await reminders.click();
+    await expect(reminders).not.toBeChecked();
+    await page.reload();
+    await expect(reminders).not.toBeChecked();
+    expect((await page.request.put(`${API}/automations/switches/client-reminders`, { data: { enabled: true } })).status()).toBe(200);
+    expect((await page.request.put(`${API}/automations/switches/nothing`, { data: { enabled: true } })).status()).toBe(404);
+
+    await page.request.post(`${API}/auth/login`, { data: { username: 'receptionist', password: 'receptionist123' } });
+    expect((await page.request.get(`${API}/automations/switches`)).status()).toBe(403);
+  });
+
   test('private settings stay private', async ({ request }) => {
     expect((await request.get(`${API}/settings/reminder_before_hours`)).status()).toBe(404);
     expect((await request.get(`${API}/settings/office_hours_start`)).status()).toBe(200);

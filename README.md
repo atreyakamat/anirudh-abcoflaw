@@ -275,6 +275,7 @@ Copy `.env.example` to `.env` in each workspace:
 ## 📚 Documentation
 
 - [Local development](./LOCAL_DEVELOPMENT.md)
+- [Supabase plus our server: setup](./docs/SUPABASE_SETUP.md)
 - [Architecture](./docs/architecture.md)
 - [Secrets and environment variables](./docs/SECRETS.md)
 - [Facts the lawyer must confirm before launch](./PUBLIC_FACT_VERIFICATION.md)
@@ -294,7 +295,7 @@ Copy `.env.example` to `.env` in each workspace:
 - **Unit and integration:** `npm test` (Jest, backend)
 - **Browser:** `npm run test:e2e` (Playwright). Needs a migrated, seeded database and the API on port 3001; raise `THROTTLE_LIMIT` for it.
 
-Every pull request runs both against a fresh PostgreSQL database, and builds and starts the Docker images. A push to `main` also publishes the images to GitHub's container registry, and Netlify deploys the website from it (project `abcoflaw`). The API and database are not hosted anywhere yet; until they are and `BACKEND_URL` is set on Netlify, booking, the contact form and every sign-in fail on the deployed site.
+Every pull request runs both against a fresh PostgreSQL database, runs the API against a real local Supabase (`scripts/check-supabase.mjs`), and builds and starts the Docker images. A push to `main` also publishes the images to GitHub's container registry, and Netlify deploys the website from it (project `abcoflaw`). The API and database are not hosted anywhere yet; until they are and `BACKEND_URL` is set on Netlify, booking, the contact form and every sign-in fail on the deployed site.
 
 ## 📄 License
 

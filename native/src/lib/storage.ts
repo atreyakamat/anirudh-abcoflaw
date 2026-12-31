@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 /** Everything the app keeps on the phone, all of it in the device keystore. */
-export type StoredKey = 'server' | 'session' | 'appLock' | 'phoneAlerts' | 'lastAlert';
+export type StoredKey = 'server' | 'session' | 'appLock' | 'phoneAlerts' | 'lastAlert' | 'pushOn';
 
 const isWeb = Platform.OS === 'web';
 

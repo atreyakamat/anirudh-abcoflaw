@@ -90,7 +90,7 @@ const ABILITIES: Record<Ability, StaffRole[]> = {
   faqs: ['ADMIN', 'LAWYER'],
   deletePosts: ['ADMIN'],
   team: ['ADMIN'],
-  automations: ['ADMIN'],
+  automations: ['ADMIN', 'LAWYER'],
   audit: ['ADMIN'],
   settings: ['ADMIN'],
 };

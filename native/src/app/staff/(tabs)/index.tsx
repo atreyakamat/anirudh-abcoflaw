@@ -23,7 +23,7 @@ function AlertsPrompt() {
   return (
     <Card>
       <Text variant="bold">Get told about new bookings</Text>
-      <Text variant="small">Your phone checks about every 15 minutes, also when the app is closed. Names never show on the lock screen.</Text>
+      <Text variant="small">Your phone tells you, also when the app is closed. Names never show on the lock screen.</Text>
       <Button label="Turn on alerts" icon={BellRing} tone="quiet" onPress={() => void turnOnAlerts(true).then((on) => setState(on ? 'hidden' : 'refused'))} />
     </Card>
   );

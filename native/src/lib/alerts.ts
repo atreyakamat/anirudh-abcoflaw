@@ -9,8 +9,9 @@ import { read, write } from './storage';
 import type { Alert, Appointment, Page } from './types';
 
 /**
- * Phone alerts without a push service: staff phones look for new items about every 15 minutes, and client phones
- * set their own reminders. The wording never names a client or a matter, because it shows on the lock screen.
+ * Staff phones are told right away through Firebase when both this build and the practice's server are connected to
+ * it. Otherwise they look for new items about every 15 minutes. Client phones set their own reminders.
+ * The wording never names a client or a matter, because it shows on the lock screen.
  */
 const TASK = 'check-office-alerts';
 const CHANNEL = 'consultations';
@@ -47,6 +48,27 @@ async function checkOfficeAlerts() {
   });
 }
 
+/** Asks the server to ring this phone. False when this build or the server has no Firebase. */
+async function connectPush(): Promise<boolean> {
+  try {
+    const { data } = await Notifications.getDevicePushTokenAsync();
+    if (typeof data !== 'string') return false;
+    return (await request<{ pushReady: boolean }>('/push-devices', { method: 'POST', body: { token: data } })).pushReady;
+  } catch {
+    return false;
+  }
+}
+
+/** Picks the quickest way this phone can hear about new items. Run at every start, because the way can change. */
+export async function refreshStaffAlerts(): Promise<void> {
+  if (!supported || !(await read<boolean>('phoneAlerts'))) return;
+  const pushOn = await connectPush();
+  await write('pushOn', pushOn || null);
+  const checking = await TaskManager.isTaskRegisteredAsync(TASK);
+  if (pushOn && checking) await BackgroundTask.unregisterTaskAsync(TASK);
+  if (!pushOn && !checking) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 });
+}
+
 /** Returns false when the person said no in Android's own dialog. */
 export async function turnOnAlerts(isStaff: boolean): Promise<boolean> {
   if (!supported) return false;
@@ -60,13 +82,16 @@ export async function turnOnAlerts(isStaff: boolean): Promise<boolean> {
   await write('phoneAlerts', true);
   // Only what arrives from now on is news.
   await write('lastAlert', new Date().toISOString());
-  if (isStaff) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 });
+  if (isStaff) await refreshStaffAlerts();
   return true;
 }
 
 export async function turnOffAlerts(): Promise<void> {
-  await write('phoneAlerts', null);
+  const pushOn = await read<boolean>('pushOn');
+  await Promise.all([write('phoneAlerts', null), write('pushOn', null)]);
   if (!supported) return;
+  // Ends the phone's address with Firebase, so this works offline too and the server drops it at its next try.
+  if (pushOn) await Notifications.unregisterForNotificationsAsync().catch(() => {});
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (await TaskManager.isTaskRegisteredAsync(TASK)) await BackgroundTask.unregisterTaskAsync(TASK);
 }

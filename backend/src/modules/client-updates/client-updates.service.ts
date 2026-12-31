@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { OnEvent } from '@nestjs/event-emitter';
 import { AppointmentStatus, NotificationType, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { PushService } from '../push/push.service.js';
+import { SwitchesService } from '../switches/switches.service.js';
 import { WhatsAppService } from '../whatsapp/whatsapp.service.js';
 import { consultationStart, formatOfficeDate, formatOfficeTime, officeDay } from '../../common/utils/office-time.js';
 import { whatsAppNumber } from '../../common/utils/phone.js';
@@ -46,7 +48,7 @@ const CLIENT_TEMPLATE: Partial<Record<AppointmentStatus, Template>> = {
 
 /**
  * Keeps people told about their consultations without anyone having to remember to: staff through the in-app
- * inbox, clients through approved WhatsApp templates (only when the practice has connected its number).
+ * inbox and phone alerts, clients through approved WhatsApp templates (only when the practice has connected its number).
  */
 @Injectable()
 export class ClientUpdatesService implements OnModuleInit, OnModuleDestroy {
@@ -58,6 +60,8 @@ export class ClientUpdatesService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly whatsapp: WhatsAppService,
     private readonly config: ConfigService,
+    private readonly push: PushService,
+    private readonly switches: SwitchesService,
   ) {}
 
   onModuleInit() {
@@ -181,6 +185,11 @@ export class ClientUpdatesService implements OnModuleInit, OnModuleDestroy {
         data: { appointmentId: appointment.id },
       })),
     });
+    // The inbox always gets the notice; the switch only decides whether phones ring.
+    if (staff.length && this.push.isConfigured && (await this.switches.isOn('staff-alerts'))) {
+      const { sent, failed, error } = await this.push.send(staff.map(({ id }) => id), title);
+      await this.switches.record('staff-alerts', sent, failed, error);
+    }
   }
 
   /** Meta only lets a business start a conversation with a template it has approved, so without one nothing is sent. */
@@ -188,6 +197,8 @@ export class ClientUpdatesService implements OnModuleInit, OnModuleDestroy {
     const name = this.config.get<string>(`WHATSAPP_TEMPLATE_${template}`);
     const to = appointment.client ? whatsAppNumber(appointment.client.phone) : null;
     if (!name || !to || !this.whatsapp.isConfigured) return false;
+    const automation = template === 'REMINDER' ? 'client-reminders' : 'client-updates';
+    if (!(await this.switches.isOn(automation))) return false;
 
     const sent = await this.whatsapp.sendTemplate(to, name, this.config.get('WHATSAPP_TEMPLATE_LANGUAGE', 'en'), [
       appointment.client!.firstName,
@@ -195,6 +206,7 @@ export class ClientUpdatesService implements OnModuleInit, OnModuleDestroy {
       formatOfficeTime(appointment.preferredTime),
       appointment.referenceNumber,
     ]);
+    await this.switches.record(automation, sent ? 1 : 0, sent ? 0 : 1, 'WhatsApp did not accept a message');
     if (!sent) this.logger.warn(`Client was not messaged about appointment ${appointment.id} (${template})`);
     return sent;
   }

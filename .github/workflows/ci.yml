@@ -96,3 +96,64 @@ jobs:
             frontend/playwright-report
             frontend/test-results
           retention-days: 7
+
+  supabase:
+    name: The API on a real Supabase
+    runs-on: ubuntu-latest
+
+    # Throwaway values for a Supabase that lives inside this job. Nothing here is a real secret.
+    env:
+      JWT_SECRET: ci-only-access-token-signing-key-0001
+      JWT_REFRESH_SECRET: ci-only-refresh-token-signing-key-0002
+      SCHEDULER_SECRET: ci-only-scheduler-secret-0003
+      SUPABASE_FOLDER: ${{ github.workspace }}/.supabase-ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+
+      - name: Start Supabase
+        run: |
+          mkdir -p "$SUPABASE_FOLDER" && cd "$SUPABASE_FOLDER"
+          supabase init --force
+          supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,mailpit
+          supabase status -o env > status.env
+          value() { grep "^$1=" status.env | cut -d= -f2- | tr -d '"'; }
+          secret=$(value SECRET_KEY); public=$(value PUBLISHABLE_KEY)
+          {
+            echo "DATABASE_URL=$(value DB_URL)?schema=public"
+            echo "DIRECT_URL=$(value DB_URL)?schema=public"
+            echo "SUPABASE_URL=$(value API_URL)"
+            echo "SUPABASE_SECRET_KEY=${secret:-$(value SERVICE_ROLE_KEY)}"
+            echo "SUPABASE_PUBLIC_KEY=${public:-$(value ANON_KEY)}"
+          } >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run build:backend
+
+      - name: Set up the tables and made-up data
+        run: |
+          npm run prisma:migrate -w backend
+          npm run db:seed
+
+      - name: Schedule the reminders the way the guide says
+        run: |
+          server="http://$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}'):3001"
+          sed -e "s|https://YOUR-SERVER|$server|" -e "s|YOUR-SCHEDULER-SECRET|$SCHEDULER_SECRET|" supabase/scheduler.sql > scheduler.ci.sql
+          psql "${DIRECT_URL%%\?*}" -v ON_ERROR_STOP=1 -f scheduler.ci.sql
+
+      - name: Check it end to end
+        run: node scripts/check-supabase.mjs
+
+      - name: Show the API log
+        if: failure()
+        run: grep -v "prisma:query" api.log | tail -n 200

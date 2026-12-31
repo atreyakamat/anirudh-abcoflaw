@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Delete, Param, Query, UseGuards, UploadedFile, UseInterceptors, HttpCode, HttpStatus, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { DocumentsService, MAX_UPLOAD_BYTES } from './documents.service.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
@@ -63,7 +64,9 @@ export class DocumentsController {
     return this.documentsService.upload(file, clientId, appointmentId, undefined);
   }
 
+  // Anyone can call this one, so a visitor gets a handful of files a minute.
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('upload/public')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   @ApiConsumes('multipart/form-data')

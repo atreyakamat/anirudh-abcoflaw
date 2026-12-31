@@ -8,7 +8,7 @@ describe('ClientUpdatesService', () => {
     client: { firstName: 'Asha', lastName: 'Naik', phone: '9800000001' }, ...over,
   });
 
-  const setup = (due: any[] = [], { connected = true, claimed = 1 } = {}) => {
+  const setup = (due: any[] = [], { connected = true, claimed = 1, off = [] as string[] } = {}) => {
     const prisma: any = {
       appointment: { findMany: jest.fn().mockResolvedValue(due), updateMany: jest.fn().mockResolvedValue({ count: claimed }), update: jest.fn() },
       appointmentHistory: { create: jest.fn() },
@@ -18,7 +18,9 @@ describe('ClientUpdatesService', () => {
     };
     const whatsapp: any = { isConfigured: connected, sendTemplate: jest.fn().mockResolvedValue(true) };
     const config: any = { get: (key: string, fallback?: unknown) => (key.startsWith('WHATSAPP_TEMPLATE_') && fallback === undefined ? key.toLowerCase() : fallback) };
-    return { prisma, whatsapp, service: new ClientUpdatesService(prisma, whatsapp, config) };
+    const push: any = { isConfigured: true, send: jest.fn().mockResolvedValue({ sent: 2, failed: 0 }) };
+    const switches: any = { isOn: jest.fn(async (id: string) => !off.includes(id)), record: jest.fn() };
+    return { prisma, whatsapp, push, switches, service: new ClientUpdatesService(prisma, whatsapp, config, push, switches) };
   };
 
   it('puts a new booking in every staff inbox', async () => {
@@ -28,6 +30,22 @@ describe('ClientUpdatesService', () => {
     expect(data.map((n: any) => n.userId)).toEqual(['u1', 'u2']);
     expect(data[0].message).toContain('Asha Naik');
     expect(data[0].data).toEqual({ appointmentId: 'a1' });
+  });
+
+  it('rings staff phones without naming the client', async () => {
+    const { push, switches, service } = setup();
+    await service.onCreated(booking({ status: 'PENDING_REVIEW' }));
+    expect(push.send).toHaveBeenCalledWith(['u1', 'u2'], 'New consultation request');
+    expect(switches.record).toHaveBeenCalledWith('staff-alerts', 2, 0, undefined);
+  });
+
+  it('keeps the inbox notice but sends nothing once the switches are off', async () => {
+    const { prisma, push, whatsapp, service } = setup([booking()], { off: ['staff-alerts', 'client-updates', 'client-reminders'] });
+    await service.onChanged({ appointment: booking(), previousStatus: 'PENDING_LAWYER_CONFIRMATION', newStatus: 'CONFIRMED', changedBy: 'staff' });
+    await service.runReminders(now);
+    expect(prisma.notification.createMany).toHaveBeenCalled();
+    expect(push.send).not.toHaveBeenCalled();
+    expect(whatsapp.sendTemplate).not.toHaveBeenCalled();
   });
 
   it('messages the client when staff confirm, but not when the client made the change', async () => {

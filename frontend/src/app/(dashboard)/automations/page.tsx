@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api/client';
+import { AutomationSwitches } from '@/components/automations/automation-switches';
 import { Card } from '@/components/ui/card';
 import {
   Bot, Play, CheckCircle2, RefreshCw, Zap,
@@ -115,10 +116,10 @@ export default function AutomationsPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Bot className="w-7 h-7 text-primary" />
-            Intelligent Automation Layer (n8n v1)
+            Automations
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Production orchestration platform: Decoupled events, n8n workflows & LLM AI assistants.
+            What happens by itself. Turn off anything the practice would rather do by hand.
           </p>
         </div>
         <button
@@ -129,6 +130,15 @@ export default function AutomationsPage() {
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           Refresh Status
         </button>
+      </div>
+
+      <AutomationSwitches />
+
+      <div>
+        <h2 className="text-lg font-semibold">Extra workflows (n8n)</h2>
+        <p className="text-muted-foreground text-sm mt-1">
+          Optional. These need a separate n8n server, and nothing above depends on them.
+        </p>
       </div>
 
       {/* KPI Cards */}

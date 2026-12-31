@@ -25,7 +25,7 @@ const navItems: { href: string; label: string; icon: typeof LayoutDashboard; rol
   { href: '/faqs', label: 'FAQs', icon: HelpCircle, roles: ALL },
   { href: '/analytics', label: 'Analytics', icon: BarChart3, roles: ['ADMIN', 'LAWYER'] },
   { href: '/staff', label: 'Staff', icon: UserCog, roles: ['ADMIN'] },
-  { href: '/automations', label: 'Automations', icon: Bot, roles: ['ADMIN'] },
+  { href: '/automations', label: 'Automations', icon: Bot, roles: ['ADMIN', 'LAWYER'] },
   { href: '/audit-logs', label: 'Audit Logs', icon: ClipboardList, roles: ['ADMIN'] },
   { href: '/settings', label: 'Settings', icon: Settings, roles: ['ADMIN'] },
 ];
