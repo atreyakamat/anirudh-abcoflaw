@@ -6,6 +6,7 @@ import { request, restore, setDemoServer, setServer, setSession, whenSignedOut, 
 import { refreshStaffAlerts, turnOffAlerts } from '../lib/alerts';
 import { DEMO_CLIENT, DEMO_STAFF, demoServer, resetDemo } from '../lib/demo';
 import { forgetFiles } from '../lib/files';
+import { PRACTICE } from '../lib/server';
 import { read, write } from '../lib/storage';
 import type { Person, Role } from '../lib/types';
 
@@ -83,7 +84,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     forgetFiles();
     void (async () => {
       const [saved, savedServer, lock] = await Promise.all([restore(), read<string>('server'), read<boolean>('appLock')]);
-      setServerName(savedServer ?? '');
+      const address = savedServer ?? PRACTICE;
+      if (address) setServer(address);
+      setServerName(address);
       setLockOn(Boolean(lock));
       setLocked(Boolean(lock && saved));
       setCurrent(saved);

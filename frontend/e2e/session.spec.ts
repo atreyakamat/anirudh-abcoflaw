@@ -52,11 +52,14 @@ test.describe('Staff lists', () => {
 
   test('an automation is switched off, stays off, and is closed to the front desk', async ({ page }) => {
     await page.request.post(`${API}/auth/login`, { data: admin });
+    await page.request.put(`${API}/automations/switches/client-reminders`, { data: { enabled: true } });
     await page.goto('/automations');
     const reminders = page.getByRole('switch', { name: 'Consultation reminders' });
     await expect(reminders).toBeChecked();
     await reminders.click();
     await expect(reminders).not.toBeChecked();
+    // The switch moves at once and can be used again when the change is saved.
+    await expect(reminders).toBeEnabled();
     await page.reload();
     await expect(reminders).not.toBeChecked();
     expect((await page.request.put(`${API}/automations/switches/client-reminders`, { data: { enabled: true } })).status()).toBe(200);

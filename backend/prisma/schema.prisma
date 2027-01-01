@@ -8,7 +8,7 @@
 
 generator client {
   provider = "prisma-client-js"
-  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "debian-openssl-3.0.x"]
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "debian-openssl-3.0.x", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -148,6 +148,11 @@ model User {
   availabilitySlots AvailabilitySlot[]
   refreshTokens    RefreshToken[]
   pushDevices      PushDevice[]
+  enquiries        Enquiry[]
+  enquiryActivity  EnquiryActivity[]
+  tasksToDo        StaffTask[]       @relation("TaskAssignee")
+  tasksGiven       StaffTask[]       @relation("TaskCreator")
+  attendance       Attendance[]
 
   // Indexes
   @@index([email])
@@ -201,6 +206,8 @@ model Client {
   appointments Appointment[]
   documents    Document[]
   payments     Payment[]
+  enquiries    Enquiry[]
+  tasks        StaffTask[]
 
   // Indexes
   @@index([email])
@@ -750,4 +757,100 @@ model PushDevice {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// ============================================
+// Enquiries: people who wrote or called before they became clients
+// ============================================
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  BOOKED
+  CLOSED
+}
+
+enum EnquirySource {
+  WEBSITE
+  PHONE
+  WHATSAPP
+  WALK_IN
+  REFERRAL
+}
+
+model Enquiry {
+  id           String        @id @default(cuid())
+  name         String
+  email        String?
+  phone        String?
+  message      String
+  source       EnquirySource @default(WEBSITE)
+  status       EnquiryStatus @default(NEW)
+  followUpOn   DateTime?     @db.Date // The day someone should get back to this person
+  assignedToId String?
+  clientId     String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  assignedTo User?             @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  client     Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  activity   EnquiryActivity[]
+
+  @@index([status, createdAt])
+  @@index([followUpOn])
+}
+
+// What was done about an enquiry, oldest first. Nobody edits it afterwards.
+model EnquiryActivity {
+  id        String   @id @default(cuid())
+  enquiryId String
+  userId    String?
+  text      String
+  createdAt DateTime @default(now())
+
+  enquiry Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId, createdAt])
+}
+
+// ============================================
+// Extras the practice can switch on: staff tasks and attendance
+// ============================================
+
+model StaffTask {
+  id           String    @id @default(cuid())
+  title        String
+  details      String?
+  dueOn        DateTime? @db.Date
+  doneAt       DateTime?
+  assignedToId String
+  createdById  String?
+  clientId     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assignedTo User    @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Cascade)
+  createdBy  User?   @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  client     Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([assignedToId, doneAt])
+  @@index([dueOn])
+}
+
+// One row for each person and office day
+model Attendance {
+  id         String    @id @default(cuid())
+  userId     String
+  day        DateTime  @db.Date
+  inAt       DateTime
+  outAt      DateTime?
+  correction String? // Why a lawyer or admin changed the times, and who it was
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
 }

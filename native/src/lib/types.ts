@@ -119,7 +119,7 @@ export interface Alert {
   message: string;
   isRead: boolean;
   createdAt: string;
-  data?: { appointmentId?: string; kind?: string; email?: string; phone?: string | null } | null;
+  data?: { appointmentId?: string; enquiryId?: string; kind?: string; email?: string; phone?: string | null } | null;
 }
 
 export interface Post {
@@ -185,6 +185,66 @@ export interface Workflow {
   name: string;
   triggerEvent: string;
   status: 'ACTIVE' | 'INACTIVE';
+}
+
+export type EnquiryStatus = 'NEW' | 'CONTACTED' | 'BOOKED' | 'CLOSED';
+export type EnquirySource = 'WEBSITE' | 'PHONE' | 'WHATSAPP' | 'WALK_IN' | 'REFERRAL';
+export interface Named {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
+export interface Enquiry {
+  id: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  message: string;
+  source: EnquirySource;
+  status: EnquiryStatus;
+  followUpOn?: string | null;
+  createdAt: string;
+  assignedTo?: Named | null;
+}
+
+export interface EnquiryRecord extends Enquiry {
+  client?: Named | null;
+  activity: { id: string; text: string; createdAt: string; user?: Named | null }[];
+}
+
+export interface WaitingEnquiries {
+  fresh: number;
+  followUps: number;
+  items: Enquiry[];
+}
+
+export type TeamMember = Named & { role: StaffRole };
+
+/** Parts of the CRM the practice can add when it wants them. */
+export interface Extras {
+  tasks: boolean;
+  attendance: boolean;
+}
+
+export interface StaffTask {
+  id: string;
+  title: string;
+  details?: string | null;
+  dueOn?: string | null;
+  doneAt?: string | null;
+  assignedTo: Named;
+  createdBy?: Named | null;
+  createdAt: string;
+}
+
+export interface AttendanceDay {
+  id: string;
+  day: string;
+  inAt: string;
+  outAt?: string | null;
+  correction?: string | null;
+  user?: Named;
 }
 
 export interface AutomationSwitch {

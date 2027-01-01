@@ -29,7 +29,7 @@ name: The desk sends the client's request on and the lawyer confirms it
 - extendedWaitUntil:
     notVisible: 'Turn on alerts'
     timeout: 15000
-- tapOn: 'Alerts.*'
+- tapOn: 'Alerts.*unread'
 - assertVisible: 'New consultation request'
 - takeScreenshot: 10-desk-alerts
 - tapOn:

@@ -115,6 +115,20 @@ function messageFrom(body: any, status: number): string {
   return message.charAt(0).toUpperCase() + message.slice(1);
 }
 
+/** Above this a file goes straight to storage, because the hosted API takes only a few megabytes at a time. */
+const DIRECT_ABOVE = 4 * 1024 * 1024;
+
+async function sendToStorage({ file, ...options }: RequestOptions & { file: PickedFile }): Promise<RequestOptions> {
+  const { link } = await request<{ link: { url: string; ticket: string } | null }>('/documents/upload/link', { method: 'POST' });
+  // There is no link when the server keeps files on its own disk. It takes the whole file then.
+  if (!link) return { ...options, file };
+  const body = file.webFile ?? (await new (await import('expo-file-system')).File(file.uri).bytes());
+  // The address carries its own permission, so the person's sign-in is not sent along.
+  const sent = await fetch(link.url, { method: 'PUT', headers: { 'Content-Type': file.mimeType }, body: body as BodyInit }).catch(() => null);
+  if (!sent?.ok) throw new ApiError('The file could not be sent. Check your internet connection and try again.', 0);
+  return { ...options, body: { ticket: link.ticket, name: file.name, type: file.mimeType } };
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (session?.mode === 'demo') {
     if (!demo) throw new ApiError('The demo is not available', 0);
@@ -122,6 +136,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     await new Promise((done) => setTimeout(done, 150));
     return demo(path, options, session?.user ?? null) as T;
   }
+
+  if (options.file && options.file.size > DIRECT_ABOVE) options = await sendToStorage(options as RequestOptions & { file: PickedFile });
 
   const usedToken = session?.accessToken;
   let response = await send(path, options);

@@ -39,3 +39,20 @@ it('keeps an automation off once it is switched off', () => {
   const off = desk('/automations/switches').filter((item: { enabled: boolean }) => !item.enabled);
   expect(off.map((item: { id: string }) => item.id)).toEqual(['client-reminders']);
 });
+
+it('takes an enquiry from the first call to a client record', () => {
+  const made = desk('/enquiries', { method: 'POST', body: { name: 'Leena Example', phone: '90000 00055', email: 'leena@demo.example', message: 'A lease', source: 'PHONE' } });
+  expect(desk('/enquiries/waiting').fresh).toBe(2);
+  desk(`/enquiries/${made.id}/activity`, { method: 'POST', body: { text: 'Called back' } });
+  expect(desk(`/enquiries/${made.id}`).status).toBe('CONTACTED');
+  const { client } = desk(`/enquiries/${made.id}/client`, { method: 'POST' });
+  expect(desk(`/clients/${client.id}`).firstName).toBe('Leena');
+});
+
+it('offers tasks and attendance only once they are added', () => {
+  expect(desk('/extras')).toEqual({ tasks: false, attendance: false });
+  desk('/extras/tasks', { method: 'PUT', body: { enabled: true } });
+  expect(desk('/extras').tasks).toBe(true);
+  desk('/attendance/check-in', { method: 'POST' });
+  expect(() => desk('/attendance/check-in', { method: 'POST' })).toThrow('already checked in');
+});

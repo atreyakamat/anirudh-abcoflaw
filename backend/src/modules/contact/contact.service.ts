@@ -1,9 +1,14 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { NotificationType, UserRole } from '@prisma/client';
+import { inBackground } from '../../common/background.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PushService } from '../push/push.service.js';
 import { SwitchesService } from '../switches/switches.service.js';
+import { EnquiriesService } from '../enquiries/enquiries.service.js';
 import { CreateEnquiryDto } from './dto/create-enquiry.dto.js';
+
+/** The website form always has an email address. A client of the app may only have a phone number. */
+type Message = Omit<CreateEnquiryDto, 'email'> & { email?: string };
 
 @Injectable()
 export class ContactService {
@@ -13,33 +18,43 @@ export class ContactService {
     private readonly prisma: PrismaService,
     private readonly push: PushService,
     private readonly switches: SwitchesService,
+    private readonly enquiries: EnquiriesService,
   ) {}
 
-  /** Puts a website enquiry in the notification inbox of everyone who handles the front desk. */
-  async createEnquiry({ name, email, phone, message }: CreateEnquiryDto): Promise<{ received: true }> {
+  /** Keeps a website enquiry in the CRM and tells everyone who handles the front desk. */
+  async createEnquiry({ name, email, phone, message }: Message): Promise<{ received: true }> {
     const recipients = await this.prisma.user.findMany({
       where: { isActive: true, deletedAt: null, role: { in: [UserRole.ADMIN, UserRole.RECEPTIONIST] } },
       select: { id: true },
     });
 
     if (recipients.length === 0) {
-      // Say so instead of dropping the message silently.
+      // Say so instead of keeping a message that nobody will read.
       throw new ServiceUnavailableException('We could not take your message. Please email the office instead.');
     }
 
-    await this.prisma.notification.createMany({
-      data: recipients.map(({ id }) => ({
-        userId: id,
-        type: NotificationType.SYSTEM,
-        title: `Website enquiry from ${name}`,
-        message: `${[email, phone].filter(Boolean).join(' | ')}\n${message}`,
-        data: { kind: 'WEBSITE_ENQUIRY', name, email, phone: phone ?? null },
-      })),
-    });
-
-    // The message is safe in the inbox by now, so the visitor neither waits for the phones nor hears about them.
-    void this.ring(recipients.map(({ id }) => id));
+    const { id: enquiryId } = await this.enquiries.receive({ name, email, phone, message });
+    // From here the message is safe, so a failed notice must not make the visitor send it twice.
+    const userIds = recipients.map(({ id }) => id);
+    await this.fillInbox(userIds, { enquiryId, name, email, phone, message });
+    inBackground(this.ring(userIds));
     return { received: true };
+  }
+
+  private async fillInbox(userIds: string[], { enquiryId, name, email, phone, message }: Message & { enquiryId: string }): Promise<void> {
+    try {
+      await this.prisma.notification.createMany({
+        data: userIds.map((userId) => ({
+          userId,
+          type: NotificationType.SYSTEM,
+          title: `Website enquiry from ${name}`,
+          message: `${[email, phone].filter(Boolean).join(' | ')}\n${message}`,
+          data: { kind: 'WEBSITE_ENQUIRY', enquiryId, name, email: email ?? null, phone: phone ?? null },
+        })),
+      });
+    } catch (problem: any) {
+      this.logger.error(`Could not put an enquiry in the inbox: ${problem.message}`);
+    }
   }
 
   private async ring(userIds: string[]): Promise<void> {

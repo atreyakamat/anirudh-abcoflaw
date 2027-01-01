@@ -23,7 +23,11 @@
       ]
     },
     "ios": {
-      "bundleIdentifier": "com.abcoflaw.app"
+      "bundleIdentifier": "com.abcoflaw.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "web": {
       "output": "single",

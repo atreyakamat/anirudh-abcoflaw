@@ -62,6 +62,17 @@ export function when(iso: string, now = Date.now()): string {
   return `${friendlyDate(local, now)}, ${clock(local.slice(11, 16))}`;
 }
 
+/** The office's clock time of a moment, like 9:42 AM. */
+export const officeClock = (iso: string) => clock(new Date(Date.parse(iso) + IST_MS).toISOString().slice(11, 16));
+
+/** The moment of an office clock time on a day. */
+export const officeMoment = (day: string, time: string) => startsAt(day, time)?.toISOString() ?? null;
+
+export function worked(inAt: string, outAt: string): string {
+  const minutes = Math.round((Date.parse(outAt) - Date.parse(inAt)) / 60_000);
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
 export function rupees(amount: string | number): string {
   const value = Number(amount) || 0;
   const [whole, paise] = Math.abs(value).toFixed(2).split('.');

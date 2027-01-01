@@ -39,6 +39,28 @@ describe('DocumentStorage in Supabase', () => {
     expect(JSON.parse(calls.mock.calls[3][1].body).public).toBe(false);
   });
 
+  it('gives an address for one large file, and collects it once by its ticket', async () => {
+    answers(new Response('{"public":false}'), new Response('{"url":"/object/upload/sign/client-files/incoming/x?token=t"}'));
+    const link = await storage().uploadLink();
+    expect(link).toMatchObject({ url: 'https://x.supabase.co/storage/v1/object/upload/sign/client-files/incoming/x?token=t' });
+
+    answers(new Response('%PDF-1.7'), new Response('[]'));
+    expect((await storage().takeIncoming(link!.ticket)).toString()).toBe('%PDF-1.7');
+    expect(JSON.parse(calls.mock.calls[3][1].body)).toEqual({ prefixes: [link!.ticket] });
+  });
+
+  it.each(['c1/a.pdf', 'incoming/../c1/a.pdf', 'incoming/', 7, undefined])('never collects %p, which is not a ticket', async (ticket) => {
+    await expect(storage().takeIncoming(ticket)).rejects.toThrow('choose the file again');
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('clears only files that waited more than a day', async () => {
+    const now = Date.parse('2027-01-03T00:00:00Z');
+    answers(new Response('{"public":false}'), new Response(JSON.stringify([{ name: 'old', created_at: '2027-01-01T00:00:00Z' }, { name: 'new', created_at: '2027-01-02T23:00:00Z' }])), new Response('[]'));
+    await storage().tidy(now);
+    expect(JSON.parse(calls.mock.calls[2][1].body)).toEqual({ prefixes: ['incoming/old'] });
+  });
+
   it('uses the disk when Supabase is not configured', () => {
     expect(storage({}).inSupabase).toBe(false);
   });

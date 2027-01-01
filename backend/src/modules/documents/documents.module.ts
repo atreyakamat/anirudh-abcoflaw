@@ -6,6 +6,6 @@ import { DocumentsService } from './documents.service.js';
 @Module({
   controllers: [DocumentsController],
   providers: [DocumentsService, DocumentStorage],
-  exports: [DocumentsService],
+  exports: [DocumentsService, DocumentStorage],
 })
 export class DocumentsModule {}

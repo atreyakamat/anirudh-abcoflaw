@@ -1,8 +1,8 @@
 appId: com.abcoflaw.app
 name: A client signs in, books a consultation and signs out
 ---
-- launchApp:
-    clearState: true
+# run.sh has just wiped the app's data.
+- launchApp
 - extendedWaitUntil:
     visible: 'I am a client'
     timeout: 60000

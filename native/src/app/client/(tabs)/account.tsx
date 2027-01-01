@@ -1,12 +1,34 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { CircleQuestionMark, Newspaper } from 'lucide-react-native';
 import { fullName } from '../../../lib/format';
-import { useGet } from '../../../lib/hooks';
+import { useGet, useSend } from '../../../lib/hooks';
 import type { Page, Person, Post } from '../../../lib/types';
 import { AccountSettings } from '../../../ui/account';
-import { List, Load, Row, Screen, Section, Text } from '../../../ui/core';
+import { useAsk } from '../../../ui/ask';
+import { Button, List, Load, Notice, Row, Screen, Section, Text } from '../../../ui/core';
 import { useTheme } from '../../../ui/theme';
+
+function DeleteAccount() {
+  const ask = useAsk();
+  const send = useSend();
+  const [asked, setAsked] = useState(false);
+  const start = async () => {
+    const yes = await ask({
+      title: 'Delete your account?', confirm: 'Ask the office to delete it', danger: true,
+      text: 'The office gets your request and deletes your details and files. It tells you about anything the law makes it keep.',
+    });
+    if (yes) send.mutate({ path: '/portal/delete-account' }, { onSuccess: () => setAsked(true) });
+  };
+  if (asked) return <Notice tone="info" text="The office has your request and will contact you about it." />;
+  return (
+    <>
+      {send.error ? <Notice text={send.error.message} /> : null}
+      <Button label="Delete my account" tone="link" busy={send.isPending} onPress={() => void start()} />
+    </>
+  );
+}
 
 export default function ClientAccount() {
   const theme = useTheme();
@@ -31,6 +53,7 @@ export default function ClientAccount() {
         </Section>
       ) : null}
       <AccountSettings />
+      <DeleteAccount />
     </Screen>
   );
 }

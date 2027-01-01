@@ -12,12 +12,33 @@ sleep 25
 printf '%%PDF-1.4\n%%%%EOF\n' > /tmp/emulator-test.pdf
 adb push /tmp/emulator-test.pdf /sdcard/Download/ >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/emulator-test.pdf >/dev/null
+# Large enough to still hold the first start when a later one fails.
+adb logcat -G 16M
 adb logcat -c
 mkdir -p maestro-output
 status=0
-for flow in native/.maestro/0*.yaml; do
-  maestro test --debug-output maestro-output/debug --test-output-dir maestro-output "$flow" || status=1
+for flow in native/.maestro/0*.yaml native/.maestro/store.yaml; do
+  # Done here and not by Maestro: when it wipes the data and starts the app in one go, Android sometimes keeps the
+  # stopped app's empty window in front and starts nothing.
+  if [[ "$flow" =~ (01-demo|02-client|store)\.yaml$ ]]; then
+    adb shell pm clear com.abcoflaw.app
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
+  fi
+  if [[ "$flow" == *04-office.yaml ]]; then
+    curl -fsS -o /dev/null http://localhost:3001/api/v1/contact -H 'Content-Type: application/json' \
+      -d '{"name":"Kavita Test","email":"kavita@example.com","phone":"9800000001","message":"Please check my sale deed"}'
+  fi
+  maestro test --debug-output maestro-output/debug --test-output-dir maestro-output "$flow" || {
+    status=1
+    echo "In front when $flow stopped:"
+    adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" | head -3 || true
+    adb logcat -d -t 400 ActivityManager:I ActivityTaskManager:I AndroidRuntime:E ReactNativeJS:V '*:S' | tail -n 25 || true
+  }
 done
+# Google Play refuses pictures more than twice as tall as they are wide.
+mkdir -p maestro-output/google-play
+find maestro-output -name 'store-*.png' -not -path '*/google-play/*' -exec sh -c 'convert "$1" -background "#0F172A" -gravity center -extent 1200x2400 "maestro-output/google-play/$(basename "$1")"' _ {} \; || true
 adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > maestro-output/logcat.txt || true
 adb exec-out screencap -p > maestro-output/last-screen.png || true
 if [ "$status" -ne 0 ]; then

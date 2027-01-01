@@ -6,9 +6,10 @@ import { turnOnAlerts } from '../../../lib/alerts';
 import { shortDate, today } from '../../../lib/format';
 import { useGet, useRefresh } from '../../../lib/hooks';
 import { read } from '../../../lib/storage';
-import type { Appointment, Page } from '../../../lib/types';
+import type { Appointment, Page, WaitingEnquiries } from '../../../lib/types';
 import { useSession } from '../../../state/session';
 import { BookingRow } from '../../../ui/booking';
+import { EnquiryRow } from '../../../ui/enquiry';
 import { Button, Card, Empty, List, Load, Notice, Screen, Section, Text } from '../../../ui/core';
 import { useTheme } from '../../../ui/theme';
 
@@ -37,7 +38,8 @@ export default function Today() {
   const waitingFor = user?.role === 'LAWYER' ? 'PENDING_LAWYER_CONFIRMATION' : 'PENDING_REVIEW';
   const waiting = useGet<Page<Appointment>>('/appointments', { status: waitingFor, limit: 20, sortBy: 'preferredDate', sortOrder: 'asc' });
   const moved = useGet<Page<Appointment>>('/appointments', { status: 'RESCHEDULED', limit: 20, sortBy: 'preferredDate', sortOrder: 'asc' });
-  const refresh = useRefresh(bookings, waiting, moved);
+  const enquiries = useGet<WaitingEnquiries>('/enquiries/waiting');
+  const refresh = useRefresh(bookings, waiting, moved, enquiries);
   const needsAnswer = [...(waiting.data?.items ?? []), ...(moved.data?.items ?? [])];
 
   return (
@@ -60,6 +62,7 @@ export default function Today() {
           {() => (needsAnswer.length ? <List>{needsAnswer.map((a) => <BookingRow key={a.id} booking={a} />)}</List> : <Text color={theme.muted}>You are up to date.</Text>)}
         </Load>
       </Section>
+      {enquiries.data?.items.length ? <Section title="Enquiries to answer"><List>{enquiries.data.items.map((enquiry) => <EnquiryRow key={enquiry.id} enquiry={enquiry} />)}</List></Section> : null}
       <Button label="Book a consultation" icon={Plus} onPress={() => router.push('/staff/booking/new')} />
     </Screen>
   );

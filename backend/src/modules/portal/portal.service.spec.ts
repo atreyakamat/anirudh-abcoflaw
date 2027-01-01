@@ -16,6 +16,7 @@ describe('PortalService', () => {
 
   const documents: any = { openForDownload: jest.fn() };
   const whatsapp: any = { isConfigured: false, sendLoginCode: jest.fn() };
+  const contact: any = { createEnquiry: jest.fn().mockResolvedValue({ received: true }) };
 
   const build = (nodeEnv = 'development', env: Record<string, string> = {}) =>
     new PortalService(
@@ -25,6 +26,7 @@ describe('PortalService', () => {
       appointments,
       documents,
       whatsapp,
+      contact,
     );
 
   beforeEach(() => {
@@ -53,6 +55,14 @@ describe('PortalService', () => {
 
     expect((await service.verifyOtp('9811122233', code)).user.id).toBe('c1');
     expect(prisma.client.create).not.toHaveBeenCalled();
+  });
+
+  it('passes a wish to be deleted to the office, without the stand-in email address', async () => {
+    await build().askForDeletion('c1');
+    expect(contact.createEnquiry).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Meera K', phone: client.phone, email: client.email }));
+    prisma.client.findUnique.mockResolvedValue({ ...client, email: 'client_9811122233@client.local' });
+    await build().askForDeletion('c1');
+    expect(contact.createEnquiry.mock.lastCall[0].email).toBeUndefined();
   });
 
   it('opens a file only for the client it belongs to', async () => {

@@ -14,6 +14,7 @@ const ENTITIES: Record<string, AuditEntity> = {
   settings: AuditEntity.SETTING,
   calendar: AuditEntity.AVAILABILITY_SLOT,
   automations: AuditEntity.SETTING,
+  extras: AuditEntity.SETTING,
 };
 
 export function describeChange(method: string, path: string): { action: AuditAction; entity: AuditEntity } | null {

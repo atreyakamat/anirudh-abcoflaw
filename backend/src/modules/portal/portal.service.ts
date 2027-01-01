@@ -17,6 +17,7 @@ import { AppointmentStatus, BookingSource, Client } from '@prisma/client';
 import { phoneKey, whatsAppNumber } from '../../common/utils/phone.js';
 import { WhatsAppService } from '../whatsapp/whatsapp.service.js';
 import { AppointmentsService } from '../appointments/appointments.service.js';
+import { ContactService } from '../contact/contact.service.js';
 import { DocumentsService } from '../documents/documents.service.js';
 
 const MAX_OTP_ATTEMPTS = 5;
@@ -75,6 +76,7 @@ export class PortalService {
     private readonly appointmentsService: AppointmentsService,
     private readonly documentsService: DocumentsService,
     private readonly whatsapp: WhatsAppService,
+    private readonly contact: ContactService,
   ) {}
 
   // In-memory OTP cache. Each entry expires independently.
@@ -181,6 +183,21 @@ export class PortalService {
     }
 
     return client;
+  }
+
+  /**
+   * Puts a client's wish to be deleted in front of the office. A person decides, because a law practice has to keep
+   * some records for a time. Both app stores ask for this to be possible from inside the app.
+   */
+  async askForDeletion(clientId: string): Promise<{ received: true }> {
+    const { firstName, lastName, phone, email } = await this.me(clientId);
+    return this.contact.createEnquiry({
+      name: `${firstName} ${lastName}`,
+      phone,
+      // Clients who only ever signed in by phone have a stand-in address that nobody can write to.
+      email: email.endsWith('@client.local') ? undefined : email,
+      message: 'Please delete my account and my data. (Asked from the app, signed in with this number.)',
+    });
   }
 
   async getAppointments(clientId: string) {

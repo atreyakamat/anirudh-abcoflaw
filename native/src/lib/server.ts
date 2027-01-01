@@ -24,4 +24,16 @@ export function parseServer(input: string): { url: string } | { error: string } 
   return { url: `${scheme.toLowerCase()}://${host.toLowerCase()}${port}${base}/api/v1` };
 }
 
+/** Store builds know their practice, so nobody has to type an address. Test builds ask for it. */
+export const PRACTICE = practiceAddress(process.env.EXPO_PUBLIC_SERVER);
+
+export function practiceAddress(address = ''): string {
+  const parsed = address ? parseServer(address) : { url: '' };
+  if ('error' in parsed) throw new Error(`EXPO_PUBLIC_SERVER: ${parsed.error}`);
+  return parsed.url;
+}
+
+/** The practice's own privacy policy, on the same site as its API. */
+export const privacyPage = (url: string) => url.replace(/\/api\/v1$/, '/privacy');
+
 export const displayServer = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/api\/v1$/, '');

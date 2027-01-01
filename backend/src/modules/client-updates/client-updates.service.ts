@@ -6,6 +6,8 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { PushService } from '../push/push.service.js';
 import { SwitchesService } from '../switches/switches.service.js';
 import { WhatsAppService } from '../whatsapp/whatsapp.service.js';
+import { inBackground } from '../../common/background.js';
+import { isHostedFunction } from '../../common/config/hosted-settings.js';
 import { consultationStart, formatOfficeDate, formatOfficeTime, officeDay } from '../../common/utils/office-time.js';
 import { whatsAppNumber } from '../../common/utils/phone.js';
 
@@ -65,6 +67,7 @@ export class ClientUpdatesService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (isHostedFunction()) return;
     const minutes = Number(this.config.get('REMINDER_CHECK_MINUTES', 15));
     if (minutes > 0) this.timer = setInterval(() => void this.runReminders(), minutes * 60_000);
   }
@@ -213,10 +216,8 @@ export class ClientUpdatesService implements OnModuleInit, OnModuleDestroy {
 
   /** A failed notice must never undo or block the booking it is about. */
   private async guard(label: string, work: () => Promise<void>): Promise<void> {
-    try {
-      await work();
-    } catch (error: any) {
-      this.logger.error(`Could not finish ${label}: ${error.message}`);
-    }
+    const running = work().catch((error: any) => this.logger.error(`Could not finish ${label}: ${error.message}`));
+    inBackground(running);
+    await running;
   }
 }

@@ -1,0 +1,18 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# The website and the API are one Netlify project. Supabase keeps the data and the files.
+[build]
+  command = "node scripts/netlify-build.mjs"
+  publish = "frontend/.next"
+
+[functions]
+  directory = "backend/functions"
+  # Beside the API, so they find the packages installed for it. Keeps the packages as they are. NestJS loads some by name, which does not survive being merged into one file.
+  node_bundler = "nft"
+
+# Prisma and bcrypt load these files by name while running, so the bundler cannot see that they are needed.
+[functions.api]
+  included_files = ["node_modules/.prisma/client/libquery_engine-rhel-openssl-3.0.x.so.node", "node_modules/.prisma/client/schema.prisma", "node_modules/bcrypt/prebuilds/linux-*/**"]
+
+[functions.due-work]
+  included_files = ["node_modules/.prisma/client/libquery_engine-rhel-openssl-3.0.x.so.node", "node_modules/.prisma/client/schema.prisma", "node_modules/bcrypt/prebuilds/linux-*/**"]

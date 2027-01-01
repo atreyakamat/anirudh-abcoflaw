@@ -32,9 +32,7 @@ npm run check      # types and unit tests
 
 ## Before real clients use it
 
-- Build with `EXPO_PUBLIC_LAN_HTTP=0`, which leaves https as the only way to connect.
-- Sign with the practice's own key. Test builds use Android's public debug key. The same key is needed for every later update, so keep a copy safe.
-- Raise `version` and `android.versionCode` in `app.json` for each release.
+Use the files from the **App store builds** workflow, not the test build. They speak https only, know the practice's address and are signed with its own key. [docs/APP_STORES.md](../docs/APP_STORES.md) has the steps for Google Play and the App Store.
 
 ## How it is kept safe
 
