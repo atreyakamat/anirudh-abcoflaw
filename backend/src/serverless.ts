@@ -1,6 +1,7 @@
 import { request as httpRequest, type IncomingMessage } from 'http';
 import type { AddressInfo } from 'net';
 import { Readable } from 'stream';
+import type { ReadableStream } from 'stream/web';
 import type { INestApplicationContext } from '@nestjs/common';
 import { backgroundDone } from './common/background.js';
 import { fillHostedSettings, missingSettings } from './common/config/hosted-settings.js';
@@ -80,7 +81,7 @@ function toResponse(answer: IncomingMessage, method: string): Response {
   const status = answer.statusCode ?? 502;
   const isEmpty = method === 'HEAD' || [204, 205, 304].includes(status);
   if (isEmpty) answer.resume();
-  return new Response(isEmpty ? null : (Readable.toWeb(answer) as unknown as BodyInit), { status, headers });
+  return new Response(isEmpty ? null : (Readable.toWeb(answer) as ReadableStream), { status, headers });
 }
 
 /** Answers one request to /api/v1 with the same API that runs as an ordinary server elsewhere. */

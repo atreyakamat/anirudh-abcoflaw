@@ -1,11 +1,11 @@
-# Supabase plus our server: setup
+# Supabase and Netlify: setup
 
-Supabase keeps the data and the client files. Our API (this repository's `backend`) is the only thing that talks to it. The website and the phone app talk to the API.
+Supabase keeps the data and the client files. Netlify runs the website and our API (this repository's `backend`) as one project, so there is no separate server to rent. The phone app talks to the same address.
 
 ```
-Website and phone app  ->  API server  ->  Supabase (records, client files, reminder clock)
-                                  |->  Firebase (alerts on staff phones)
-                                  |->  WhatsApp (messages to clients)
+Website and phone app  ->  Netlify (pages, and the API at /api/v1)  ->  Supabase (records, client files)
+                                         |->  Firebase (alerts on staff phones)
+                                         |->  WhatsApp (messages to clients)
 ```
 
 Start with made-up data on the free plans. Move to real clients only after the checklist at the end.
@@ -15,58 +15,51 @@ Start with made-up data on the free plans. Move to real clients only after the c
 | Account | Owner | Cost |
 |---|---|---|
 | Supabase | The firm. Invite the developer as **Developer**. | Free for the trial, $25 a month for real clients |
-| Server (Fly.io or similar) | The firm, or the developer for the trial | A few dollars a month. Check the host's price page. |
+| Netlify | The firm, or the developer for the trial | Free plan for the trial. Check the limits on Netlify's price page. |
 | Firebase | The firm | Free for alerts |
 | WhatsApp Business (Meta) | The firm | Per message |
 
 The free Supabase plan pauses after a week without use and has no backups, so it must not hold real client records. Paid plans back up the database daily but **not** the stored files.
 
-## 1. Supabase
+## 1. Connect Supabase to Netlify
 
-1. Create a project in the **Mumbai** region. Save the database password in a password manager.
-2. **Connect > Session pooler**: copy the address (port 5432) and put the password in. Add `?schema=public&sslmode=require` at the end. Use it for both `DATABASE_URL` and `DIRECT_URL`. Special characters in the password must be percent-encoded.
-3. **Settings > API Keys**: create a **secret key** (`sb_secret_...`) for `SUPABASE_SECRET_KEY`. It opens everything, so it only ever goes on the server.
-4. `SUPABASE_URL` is `https://<project>.supabase.co`.
-5. **Integrations > Data API**: turn it off. Nothing here uses it. The tables refuse it either way.
-
-The server creates the tables and the private `client-files` bucket when it first starts.
-
-## 2. The server
-
-`fly.toml` in the repository root is ready for Fly.io in Mumbai. Any host that runs `backend/Dockerfile` works too. From the repository root:
-
-```bash
-fly launch --copy-config --no-deploy
-fly secrets import      # paste NAME=value lines, then press Ctrl+D
-fly deploy
-```
+In Netlify: **Project configuration > Environment variables**. Add these five. Mark the last three as secret. Never put them in the repository or in a chat.
 
 | Name | Value |
 |---|---|
-| `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | From step 1 |
-| `JWT_SECRET`, `JWT_REFRESH_SECRET`, `SCHEDULER_SECRET` | Three different long random values: `openssl rand -hex 32` |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The first sign-in. The server refuses to start with an example password. |
-| `FRONTEND_URL`, `CORS_ORIGINS` | The website's address |
+| `SUPABASE_URL` | `https://<project>.supabase.co` |
+| `SUPABASE_DB_HOST` | In Supabase, **Connect > Session pooler**: only the host, like `aws-0-ap-southeast-1.pooler.supabase.com` |
+| `SUPABASE_DB_PASSWORD` | The database password, as it is. It can be reset under **Database > Settings**. |
+| `SUPABASE_SECRET_KEY` | **Settings > API Keys**: a secret key (`sb_secret_...`). It opens everything. |
+| `ADMIN_PASSWORD` | A new, long password for the first sign-in, with the username `admin` |
 
-Check that `https://<server>/api/v1/health/ready` answers. Demo accounts are never loaded in production.
+Do **not** set `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. They switch the website to Supabase's own sign-in, which the office does not use, and lock the staff out. Remove `BACKEND_URL` if it is there.
 
-## 3. The website and the app
+Then **Deploys > Trigger deploy > Deploy project**. That build makes the tables. Check that `https://<site>/api/v1/health/ready` says `ready`.
 
-1. In Netlify, set `BACKEND_URL` to `https://<server>` and deploy the site again.
-2. In the phone app, enter `https://<server>` as the practice address.
+- Session keys are derived from the secret key, so replacing that key signs everyone out. Set `JWT_SECRET` and `JWT_REFRESH_SECRET` to choose them yourself.
+- Any setting in the API's `.env.example` can be added the same way. All of them together must stay under 4 KB.
+- Previews of pull requests answer `/api/v1/health` and nothing else. They never get the database.
+- In Supabase, **Integrations > Data API**: turn it off. Nothing here uses it. The tables refuse it either way.
 
-This puts sign-in and booking on the live site, so do it only when the trial has gone well.
+## 2. The phone app
 
-## 4. Reminder clock
+Enter the website's address, `https://<site>`, as the practice address.
 
-The server looks for due reminders every 15 minutes while it is awake. To have Supabase start them as well, open `supabase/scheduler.sql`, fill in the two values and run it in the SQL Editor.
+## 3. Reminder clock
+
+Netlify runs `netlify/functions/due-work.mjs` every 15 minutes on the published site. There is nothing to set up. `supabase/scheduler.sql` is only for running the API as an ordinary server on a host that sleeps.
+
+## 4. Speed
+
+On Netlify's free plan the API runs in Ohio. Each screen needs several questions to the database, so the further away Supabase is, the slower the screens. The CI job prints the times with the database as far away as Singapore. To make it quicker, keep the Supabase project in **East US (Ohio)**, or run the functions near the database, which needs a paid Netlify plan (**Project configuration > Functions region**).
 
 ## 5. Alerts on staff phones
 
 Without this, staff phones look for news about every 15 minutes. With it, they ring right away.
 
 1. Create a Firebase project and add an Android app with the package name `com.abcoflaw.app`.
-2. **Project settings > Service accounts**: generate a private key. Put its `project_id`, `client_email` and `private_key` on the server as `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY`.
+2. **Project settings > Service accounts**: generate a private key. Put its `project_id`, `client_email` and `private_key` in Netlify as `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY`.
 3. Download `google-services.json`. Save its whole text as the GitHub Actions secret `GOOGLE_SERVICES_JSON`, then run the **Android app** workflow again for a new install file.
 
 Alerts never name a client, because they pass through Google and show on lock screens.
@@ -82,14 +75,14 @@ Follow [WhatsApp-Cloud-API.md](../lawyer-crm-docs/08-Automation/WhatsApp-Cloud-A
 ## How private things stay private
 
 - Every table has row level security with no policies, so Supabase's own web API gives nothing to anyone without the secret key. **A new table needs `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` in its migration.** The `supabase` check on every pull request fails without it.
-- Client files sit in a private bucket under random names. Each download goes through the API, which checks who is asking. If someone opens the bucket to the public, the server closes it at its next start.
+- Client files sit in a private bucket under random names. Each download goes through the API, which checks who is asking. If someone opens the bucket to the public, the next scheduled run closes it.
 - The lawyer's consultation notes are removed from every answer to anyone but the lawyer and the admin.
-- Files uploaded to the server's own disk before the move stay there and still open. They are not copied to Supabase.
+- Files over 4 MB go straight to a one-time address in that bucket, and the API checks them before they are kept.
 
 ## Before the first real client
 
 - [ ] Supabase is on the paid plan and the firm owns it
 - [ ] A copy of the database and of the files is kept somewhere else, and restoring it has been tried
 - [ ] Everyone has their own account, and demo passwords are gone
-- [ ] Two-step sign-in is on for Supabase, the server host, Netlify and GitHub
+- [ ] Two-step sign-in is on for Supabase, Netlify and GitHub
 - [ ] The office has agreed how long records are kept
