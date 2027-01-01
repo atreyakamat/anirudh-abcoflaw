@@ -18,6 +18,13 @@ adb logcat -c
 mkdir -p maestro-output
 status=0
 for flow in native/.maestro/0*.yaml native/.maestro/store.yaml; do
+  # Done here and not by Maestro: when it wipes the data and starts the app in one go, Android sometimes keeps the
+  # stopped app's empty window in front and starts nothing.
+  if [[ "$flow" =~ (01-demo|02-client|store)\.yaml$ ]]; then
+    adb shell pm clear com.abcoflaw.app
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
+  fi
   if [[ "$flow" == *04-office.yaml ]]; then
     curl -fsS -o /dev/null http://localhost:3001/api/v1/contact -H 'Content-Type: application/json' \
       -d '{"name":"Kavita Test","email":"kavita@example.com","phone":"9800000001","message":"Please check my sale deed"}'

@@ -3,8 +3,18 @@ name: Pictures for the app stores, from the made-up practice
 ---
 # Runs on an iPhone simulator too. There a row is read as one piece, so names are matched inside longer text.
 # A tab is read as "Enquiries, tab, 2 of 5" there, and the Today screen has a heading that starts with the same word.
-- launchApp:
-    clearState: true
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          clearState: true
+# On Android, run.sh has just wiped the app's data.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp
 - extendedWaitUntil:
     visible: 'I am a client'
     timeout: 90000
