@@ -130,33 +130,13 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
             || { grep -E "error:|BUILD FAILED" build.log | head -40; tail -n 30 build.log; exit 1; }
 
-      - name: Open it on an iPhone and take the store pictures
-        run: |
-          curl --proto '=https' -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.9.0/maestro.zip
-          echo "855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd  $RUNNER_TEMP/maestro.zip" | shasum -a 256 --check
-          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
-          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPhone.*Pro Max"))][-1].udid')"
-          xcrun simctl boot "$phone"
-          xcrun simctl bootstatus "$phone" -b
-          xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-          xcrun simctl install "$phone" "$(ls -d native/ios/build/Build/Products/Release-iphonesimulator/*.app)"
-          mkdir -p ios-screens
-          "$RUNNER_TEMP/maestro/bin/maestro" --device "$phone" test --debug-output ios-screens/debug --test-output-dir ios-screens native/.maestro/store.yaml \
-            || {
-              xcrun simctl io "$phone" screenshot ios-screens/last-screen.png
-              echo "What was on the screen when it stopped:"
-              "$RUNNER_TEMP/maestro/bin/maestro" --device "$phone" hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText)" : "[^"]+"' | sort -u | head -80
-              exit 1
-            }
-        env:
-          MAESTRO_CLI_NO_ANALYTICS: 1
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+      - name: Pack the app, keeping its links and permissions
+        run: tar -czf iphone-simulator.tgz -C native/ios/build/Build/Products/Release-iphonesimulator "$APP.app"
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: iphone-screens
-          path: ios-screens
-          retention-days: 90
+          name: iphone-simulator-app
+          path: iphone-simulator.tgz
+          retention-days: 7
 
       - name: Send it to TestFlight
         if: github.event_name == 'workflow_dispatch'
@@ -184,3 +164,50 @@ jobs:
             -archivePath app.xcarchive DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "${signing[@]}" archive > archive.log 2>&1 \
             || { grep -E "error:" archive.log | head -40; exit 1; }
           xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist export.plist -exportPath export "${signing[@]}"
+
+  # On its own, so that a simulator that will not start costs minutes and not another build.
+  iphone:
+    name: Try it on a simulated iPhone
+    needs: ios
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: iphone-simulator-app
+      - name: Install Maestro
+        run: |
+          curl --proto '=https' -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.9.0/maestro.zip
+          echo "855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd  $RUNNER_TEMP/maestro.zip" | shasum -a 256 --check
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Start the iPhone
+        run: |
+          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPhone.*Pro Max"))][-1].udid')"
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b > /dev/null
+          xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          tar -xzf iphone-simulator.tgz
+          xcrun simctl install "$phone" ./*.app
+      - name: Walk through it and take the store pictures
+        run: |
+          mkdir -p ios-screens
+          walk() { maestro --device "$PHONE" test --debug-output ios-screens/debug --test-output-dir ios-screens native/.maestro/store.yaml 2>&1 | tee walk.log; return "${PIPESTATUS[0]}"; }
+          walk && exit 0
+          # The test tool sometimes cannot start on a busy simulator. Only that is tried again, never a step that failed.
+          if grep -q "iOS driver not ready" walk.log && walk; then exit 0; fi
+          xcrun simctl io "$PHONE" screenshot ios-screens/last-screen.png
+          echo "What was on the screen when it stopped:"
+          maestro --device "$PHONE" hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText)" : "[^"]+"' | sort -u | head -80
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screens
+          path: ios-screens
+          retention-days: 90
