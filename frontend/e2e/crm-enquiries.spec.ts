@@ -39,6 +39,7 @@ test('tasks and attendance stay closed until the lawyer adds them', async ({ pag
   for (const name of ['Staff tasks', 'Attendance']) {
     await page.getByRole('switch', { name }).click();
     await expect(page.getByRole('switch', { name })).toBeChecked();
+    await expect(page.getByRole('switch', { name })).toBeEnabled();
   }
 
   await signIn(page, 'receptionist');
