@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { request as httpRequest, type IncomingMessage } from 'http';
 import type { AddressInfo } from 'net';
 import { Readable } from 'stream';
@@ -46,15 +47,16 @@ async function boot(isPreview: boolean): Promise<Running> {
 
 /** A preview of an unmerged change must never touch the practice's real records, so it gets no database at all. */
 function usePreviewSettings(): void {
+  const random = () => randomBytes(32).toString('hex');
   const nowhere = 'postgresql://127.0.0.1:1/none?connect_timeout=1';
   Object.assign(process.env, {
     DATABASE_URL: nowhere,
     DIRECT_URL: nowhere,
     SUPABASE_URL: '',
     SUPABASE_SECRET_KEY: '',
-    JWT_SECRET: 'preview-only-access-token-signing-key-0001',
-    JWT_REFRESH_SECRET: 'preview-only-refresh-token-signing-key-0002',
-    ADMIN_PASSWORD: 'preview-only-nobody-can-sign-in',
+    JWT_SECRET: random(),
+    JWT_REFRESH_SECRET: random(),
+    ADMIN_PASSWORD: random(),
   });
 }
 
@@ -97,7 +99,7 @@ export async function handle(request: Request, context: FunctionContext = {}): P
 
   const isPreview = Boolean(context.deploy?.context && context.deploy.context !== 'production');
   if (isPreview) {
-    usePreviewSettings();
+    if (!running) usePreviewSettings();
     if (!new URL(request.url).pathname.includes('/health')) return notReady('This is a preview. It is not connected to the office.');
   } else if (missingSettings(process.env).length > 0) {
     console.error(`The office system is not connected. Set ${missingSettings(process.env).join(', ')} in Netlify.`);
