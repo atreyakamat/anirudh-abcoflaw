@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
     unoptimized: process.env.NODE_ENV === 'development',
   },
   async rewrites() {
+    // On Netlify the API is a function of this same project (netlify/functions/api.mjs) and answers /api/v1 itself.
+    if (process.env.NETLIFY && !process.env.BACKEND_URL) return [];
     return [
       {
         source: '/api/v1/:path*',

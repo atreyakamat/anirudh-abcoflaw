@@ -2,6 +2,8 @@ import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { OnEvent } from '@nestjs/event-emitter';
 import { HttpService } from '@nestjs/axios';
+import { inBackground } from '../../common/background.js';
+import { isHostedFunction } from '../../common/config/hosted-settings.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { OutboxStatus } from '@prisma/client';
 import { firstValueFrom } from 'rxjs';
@@ -99,6 +101,7 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (isHostedFunction()) return;
     // Start background outbox polling every 10 seconds
     this.pollingTimer = setInterval(() => {
       this.processOutbox().catch(err => this.logger.error(`Outbox polling error: ${err.message}`));
@@ -163,7 +166,7 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
     });
 
     // Trigger immediate outbox processing run
-    this.processOutbox().catch(err => this.logger.error(`Immediate outbox error: ${err.message}`));
+    inBackground(this.processOutbox().catch(err => this.logger.error(`Immediate outbox error: ${err.message}`)));
     return updated;
   }
 
@@ -369,6 +372,6 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
   @OnEvent('appointment.created')
   async handleAppointmentCreated(event: any) {
     this.logger.log(`Domain Event Received: appointment.created [${event?.id || 'unknown'}]`);
-    this.processOutbox().catch(err => this.logger.error(`Error processing outbox on event: ${err.message}`));
+    inBackground(this.processOutbox().catch(err => this.logger.error(`Error processing outbox on event: ${err.message}`)));
   }
 }

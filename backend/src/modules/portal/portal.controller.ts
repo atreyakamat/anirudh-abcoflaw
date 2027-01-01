@@ -22,6 +22,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { MAX_UPLOAD_BYTES } from '../documents/documents.service.js';
+import { LargeFileInterceptor } from '../documents/large-file.interceptor.js';
 import { PortalService } from './portal.service.js';
 
 // ---------------------------------------------------------------------------
@@ -220,7 +221,7 @@ export class PortalController {
 
   @UseGuards(JwtAuthGuard)
   @Post('documents/upload')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }), LargeFileInterceptor)
   async uploadDocument(
     @CurrentUser() user: { id: string; role: string },
     @UploadedFile() file: Express.Multer.File,

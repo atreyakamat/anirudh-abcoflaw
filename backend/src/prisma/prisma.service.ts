@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { isHostedFunction } from '../common/config/hosted-settings.js';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -12,6 +13,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   async onModuleInit() {
+    // A function connects with its first query, so the ones that need no data answer sooner.
+    if (isHostedFunction()) return;
     await this.$connect();
     this.logger.log('Prisma connected to database');
   }

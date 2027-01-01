@@ -1,5 +1,6 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { NotificationType, UserRole } from '@prisma/client';
+import { inBackground } from '../../common/background.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PushService } from '../push/push.service.js';
 import { SwitchesService } from '../switches/switches.service.js';
@@ -33,7 +34,7 @@ export class ContactService {
     // From here the message is safe, so a failed notice must not make the visitor send it twice.
     const userIds = recipients.map(({ id }) => id);
     await this.fillInbox(userIds, { enquiryId, name, email, phone, message });
-    void this.ring(userIds);
+    inBackground(this.ring(userIds));
     return { received: true };
   }
 

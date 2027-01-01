@@ -154,6 +154,9 @@ jobs:
       - name: Check it end to end
         run: node scripts/check-supabase.mjs
 
+      - name: Check the same again as a Netlify function, with the database far away
+        run: AS_FUNCTION=true node scripts/check-supabase.mjs
+
       - name: Show the API log
         if: failure()
         run: grep -v "prisma:query" api.log | tail -n 200

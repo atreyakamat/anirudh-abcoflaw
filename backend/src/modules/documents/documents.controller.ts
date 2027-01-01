@@ -4,6 +4,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { DocumentsService, MAX_UPLOAD_BYTES } from './documents.service.js';
+import { DocumentStorage } from './document-storage.js';
+import { LargeFileInterceptor } from './large-file.interceptor.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard.js';
 import { UserRole } from '@prisma/client';
@@ -12,7 +14,10 @@ import { Public } from '../../common/decorators/public.decorator.js';
 @ApiTags('Documents')
 @Controller('documents')
 export class DocumentsController {
-  constructor(private readonly documentsService: DocumentsService) {}
+  constructor(
+    private readonly documentsService: DocumentsService,
+    private readonly storage: DocumentStorage,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -51,7 +56,7 @@ export class DocumentsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.LAWYER, UserRole.RECEPTIONIST)
   @ApiBearerAuth()
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }), LargeFileInterceptor)
   @ApiConsumes('multipart/form-data')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Upload document' })
@@ -68,12 +73,22 @@ export class DocumentsController {
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('upload/public')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }), LargeFileInterceptor)
   @ApiConsumes('multipart/form-data')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Upload document (public - for booking form)' })
   uploadPublic(@UploadedFile() file: Express.Multer.File) {
     return this.documentsService.upload(file, undefined, undefined, undefined);
+  }
+
+  // Clients and visitors on the booking form send files too. The address takes one file and shows nothing.
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('upload/link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get a one-time address for a file too large to send through the API' })
+  async uploadLink() {
+    return { link: await this.storage.uploadLink() };
   }
 
   @Delete(':id')

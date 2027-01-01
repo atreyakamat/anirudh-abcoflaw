@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { inBackground } from '../../common/background.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditAction, AuditEntity } from '@prisma/client';
 
@@ -110,11 +111,7 @@ export class AuditLogsService {
    * Use this for non-critical audit logging that shouldn't fail the main transaction
    */
   logAsync(data: CreateAuditLogDto): void {
-    setImmediate(() => {
-      this.create(data).catch(err => {
-        this.logger.error(`Async audit log failed: ${err.message}`);
-      });
-    });
+    inBackground(this.create(data).catch(err => this.logger.error(`Async audit log failed: ${err.message}`)));
   }
 
   /**
