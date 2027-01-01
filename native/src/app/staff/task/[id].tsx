@@ -20,7 +20,7 @@ function Form({ task }: { task?: StaffTask }) {
   const [details, setDetails] = useState(task?.details ?? '');
   const [dueOn, setDueOn] = useState(task?.dueOn ? dayOf(task.dueOn) : '');
   const [who, setWho] = useState(task?.assignedTo.id ?? user?.id ?? '');
-  const [days] = useState(() => [...new Set([...(dueOn ? [dueOn] : []), ...[0, 1, 2, 3, 7, 14].map((offset) => today(offset))])].sort());
+  const [days] = useState(() => [...new Set([...(dueOn ? [dueOn] : []), ...[0, 1, 2, 3, 7, 14].map((offset) => today(offset))])].sort((a, b) => a.localeCompare(b)));
   const mayDelete = task && (task.createdBy?.id === user?.id || can(user?.role, 'extras'));
 
   const save = () =>

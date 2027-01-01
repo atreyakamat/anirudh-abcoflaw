@@ -25,7 +25,7 @@ function Details({ enquiry }: { enquiry: EnquiryRecord }) {
   const chat = enquiry.phone ? whatsAppLink(enquiry.phone, `Hello ${enquiry.name.split(' ')[0]}, this is AB & Co. Legal about your enquiry.`) : null;
   const incomplete = !enquiry.client && !(enquiry.phone && enquiry.email);
   const followUp = enquiry.followUpOn ? dayOf(enquiry.followUpOn) : '';
-  const days = [...new Set([...(followUp ? [followUp] : []), ...FOLLOW_UPS.map((offset) => today(offset))])].sort();
+  const days = [...new Set([...(followUp ? [followUp] : []), ...FOLLOW_UPS.map((offset) => today(offset))])].sort((a, b) => a.localeCompare(b));
 
   // A consultation belongs to a client record, so the enquiry gets one on the way to the booking form.
   const book = async () => {
