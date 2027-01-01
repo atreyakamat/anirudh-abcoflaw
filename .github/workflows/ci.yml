@@ -155,6 +155,7 @@ jobs:
         run: node scripts/check-supabase.mjs
 
       - name: Check the same again as a Netlify function, with the database far away
+        timeout-minutes: 8
         run: AS_FUNCTION=true node scripts/check-supabase.mjs
 
       - name: Show the API log

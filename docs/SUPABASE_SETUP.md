@@ -48,7 +48,7 @@ Enter the website's address, `https://<site>`, as the practice address.
 
 ## 3. Reminder clock
 
-Netlify runs `netlify/functions/due-work.mjs` every 15 minutes on the published site. There is nothing to set up. `supabase/scheduler.sql` is only for running the API as an ordinary server on a host that sleeps.
+Netlify runs `backend/functions/due-work.mjs` every 15 minutes on the published site. There is nothing to set up. `supabase/scheduler.sql` is only for running the API as an ordinary server on a host that sleeps.
 
 ## 4. Speed
 

@@ -1,8 +1,8 @@
 // Serves the Netlify function on a port, for the checks in CI. Netlify does this part itself.
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
-import handler from '../netlify/functions/api.mjs';
-import dueWork from '../netlify/functions/due-work.mjs';
+import handler from '../backend/functions/api.mjs';
+import dueWork from '../backend/functions/due-work.mjs';
 
 createServer(async (req, res) => {
   const chunks = [];

@@ -40,7 +40,7 @@ async function boot(): Promise<Running> {
 
 /** A preview of an unmerged change must never touch the practice's real records, so it gets no database at all. */
 function usePreviewSettings(): void {
-  const nowhere = 'postgresql://preview:preview@127.0.0.1:1/none?connect_timeout=1';
+  const nowhere = 'postgresql://127.0.0.1:1/none?connect_timeout=1';
   Object.assign(process.env, {
     DATABASE_URL: nowhere,
     DIRECT_URL: nowhere,

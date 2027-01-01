@@ -1,5 +1,5 @@
 // The whole API, inside the website's own Netlify project. Settings are in docs/SUPABASE_SETUP.md.
-import { handle } from '../../backend/dist/serverless.js';
+import { handle } from '../dist/serverless.js';
 
 export default (request, context) => handle(request, context);
 

@@ -23,8 +23,9 @@ const serverEnv = { ...process.env };
 let farAway;
 if (AS_FUNCTION) {
   const address = new URL(process.env.DATABASE_URL);
+  const { hostname, port } = address;
   farAway = createServer((near) => {
-    const far = connect(Number(address.port), address.hostname);
+    const far = connect(Number(port), hostname);
     for (const [from, to] of [[near, far], [far, near]]) {
       from.on('data', (data) => setTimeout(() => to.writable && to.write(data), DISTANCE_MS));
       from.on('close', () => setTimeout(() => to.destroy(), DISTANCE_MS));
@@ -43,7 +44,7 @@ async function start() {
   const [file, cwd] = AS_FUNCTION ? ['scripts/serve-function.mjs', '.'] : ['dist/main.js', 'backend'];
   server = spawn('node', [file], { cwd, env: serverEnv, stdio: ['ignore', log, log] });
   for (let tries = 0; tries < 60; tries += 1) {
-    if ((await fetch(`${API}/health/ready`).catch(() => null))?.ok) return;
+    if ((await fetch(`${API}/health/ready`, { signal: AbortSignal.timeout(20_000) }).catch(() => null))?.ok) return;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   throw new Error('The API did not start');
@@ -56,6 +57,7 @@ async function call(path, { token, method = 'GET', body, headers = {} } = {}) {
     method,
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body && !isForm ? JSON.stringify(body) : body,
+    signal: AbortSignal.timeout(60_000),
   });
   const json = response.headers.get('content-type')?.includes('json') ? await response.json() : null;
   return { status: response.status, data: json?.data, response };
