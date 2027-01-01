@@ -11,7 +11,7 @@ import { WhenPicker, type When } from '../../../ui/when';
 
 export default function NewBooking() {
   const theme = useTheme();
-  const { clientId } = useLocalSearchParams<{ clientId?: string }>();
+  const { clientId, enquiryId, about } = useLocalSearchParams<{ clientId?: string; enquiryId?: string; about?: string }>();
   const preset = useGet<ClientRecord>(`/clients/${clientId}`, undefined, Boolean(clientId));
   const [chosen, setChosen] = useState<Client | null>(null);
   const client = chosen ?? preset.data ?? null;
@@ -21,7 +21,7 @@ export default function NewBooking() {
   const [person, setPerson] = useState({ firstName: '', lastName: '', phone: '', email: '' });
   const [area, setArea] = useState('');
   const [mode, setMode] = useState('IN_PERSON');
-  const [text, setText] = useState('');
+  const [text, setText] = useState((about ?? '').slice(0, 2000));
   const [slot, setSlot] = useState<When>({ day: '', time: '' });
   const send = useSend<Appointment>();
 
@@ -29,11 +29,19 @@ export default function NewBooking() {
   const personOk = person.firstName.trim() && person.lastName.trim() && isPhone(person.phone) && isEmail(person.email);
   const missing = !client && !(isNew && personOk) ? 'Choose or add the client' : text.trim().length < 10 ? 'Describe the matter in a sentence' : !slot.time ? 'Pick a day and time' : '';
 
+  const finish = useSend();
+
   const save = () => {
     const who = client ? { clientId: client.id } : { firstName: person.firstName.trim(), lastName: person.lastName.trim(), phone: person.phone.trim(), email: person.email.trim().toLowerCase() };
     send.mutate(
       { path: '/appointments/office', body: { ...who, description: describeMatter(area, mode, text), preferredDate: slot.day, preferredTime: slot.time } },
-      { onSuccess: ({ id }) => router.replace({ pathname: '/staff/booking/[id]', params: { id } }) },
+      {
+        onSuccess: ({ id }) => {
+          // The consultation is booked either way; the enquiry can also be marked by hand.
+          if (enquiryId) finish.mutate({ path: `/enquiries/${enquiryId}`, method: 'PUT', body: { status: 'BOOKED', followUpOn: null } });
+          router.replace({ pathname: '/staff/booking/[id]', params: { id } });
+        },
+      },
     );
   };
 

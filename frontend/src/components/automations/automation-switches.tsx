@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { Card } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
 
 interface AutomationSwitch {
   id: string;
@@ -53,17 +54,7 @@ export function AutomationSwitches() {
                 {item.missing ? <p className="text-sm text-amber-700 dark:text-amber-400">{item.missing}.</p> : null}
                 <p className="text-xs text-muted-foreground">{record(item)}</p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={on}
-                aria-labelledby={`switch-${item.id}`}
-                disabled={saving}
-                onClick={() => change.mutate({ id: item.id, enabled: !item.enabled })}
-                className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${on ? 'bg-green-600' : 'bg-gray-400 dark:bg-gray-600'}`}
-              >
-                <span className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : ''}`} />
-              </button>
+              <Switch checked={on} labelledBy={`switch-${item.id}`} disabled={saving} onChange={(enabled) => change.mutate({ id: item.id, enabled })} />
             </Card>
           );
         })}

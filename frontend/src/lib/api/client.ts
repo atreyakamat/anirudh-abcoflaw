@@ -85,6 +85,24 @@ const uploadClient = axios.create({
   withCredentials: true,
 });
 
+/** Above this a file goes straight to storage, because the hosted API takes only a few megabytes at a time. */
+const DIRECT_ABOVE = 4 * 1024 * 1024;
+
+async function uploadFile(path: string, file: File, params?: Record<string, string | undefined>) {
+  if (file.size > DIRECT_ABOVE) {
+    const { link } = (await apiClient.post('/documents/upload/link')).data.data;
+    // There is no link when the server keeps files on its own disk. It takes the whole file then.
+    if (link) {
+      const sent = await fetch(link.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+      if (!sent.ok) throw new Error('The file could not be sent. Please try again.');
+      return apiClient.post(path, { ticket: link.ticket, name: file.name, type: file.type }, { params });
+    }
+  }
+  const formData = new FormData();
+  formData.append('file', file);
+  return uploadClient.post(path, formData, { params, headers: { 'Content-Type': 'multipart/form-data' } });
+}
+
 export default apiClient;
 
 export const api = {
@@ -181,20 +199,10 @@ export const api = {
   },
   documents: {
     list: (params?: { clientId?: string; appointmentId?: string }) => apiClient.get('/documents', { params }),
-    upload: (file: File, params?: { clientId?: string; appointmentId?: string }) => {
-      const formData = new FormData();
-      formData.append('file', file);
-      return uploadClient.post('/documents/upload', formData, { params, headers: { 'Content-Type': 'multipart/form-data' } });
-    },
+    upload: (file: File, params?: { clientId?: string; appointmentId?: string }) => uploadFile('/documents/upload', file, params),
     remove: (id: string) => apiClient.delete(`/documents/${id}`),
     downloadUrl: (id: string) => `${baseURL}/documents/${id}/download`,
-    uploadPublic: (file: File) => {
-      const formData = new FormData();
-      formData.append('file', file);
-      return uploadClient.post('/documents/upload/public', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-    },
+    uploadPublic: (file: File) => uploadFile('/documents/upload/public', file),
   },
   portal: {
     sendOtp: (phone: string, email?: string) => apiClient.post('/portal/send-otp', { phone, email }),
@@ -205,16 +213,39 @@ export const api = {
     summary: () => apiClient.get('/portal/summary'),
     documents: () => apiClient.get('/portal/documents'),
     appointments: () => apiClient.get('/portal/appointments'),
-    uploadDocument: (file: File) => {
-      const formData = new FormData();
-      formData.append('file', file);
-      return uploadClient.post('/portal/documents/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-    },
+    uploadDocument: (file: File) => uploadFile('/portal/documents/upload', file),
     reschedule: (data: { appointmentId: string; preferredDate: string; preferredTime: string; reason?: string }) =>
       apiClient.post('/portal/appointments/reschedule', data),
   },
   contact: {
     send: (data: { name: string; email: string; phone?: string; message: string }) => apiClient.post('/contact', data),
+  },
+  enquiries: {
+    list: (params?: { status?: string; search?: string; page?: number; limit?: number }) => apiClient.get('/enquiries', { params }),
+    waiting: () => apiClient.get('/enquiries/waiting'),
+    team: () => apiClient.get('/enquiries/team'),
+    get: (id: string) => apiClient.get(`/enquiries/${id}`),
+    create: (data: { name: string; phone?: string; email?: string; message: string; source: string }) => apiClient.post('/enquiries', data),
+    update: (id: string, data: Record<string, unknown>) => apiClient.put(`/enquiries/${id}`, data),
+    addActivity: (id: string, text: string) => apiClient.post(`/enquiries/${id}/activity`, { text }),
+    toClient: (id: string) => apiClient.post(`/enquiries/${id}/client`),
+  },
+  extras: {
+    list: () => apiClient.get('/extras'),
+    set: (id: string, enabled: boolean) => apiClient.put(`/extras/${id}`, { enabled }),
+  },
+  staffTasks: {
+    list: (params: { whose: 'mine' | 'all'; state: 'open' | 'done' }) => apiClient.get('/staff-tasks', { params }),
+    create: (data: { title: string; dueOn?: string; assignedToId: string }) => apiClient.post('/staff-tasks', data),
+    update: (id: string, data: { done?: boolean }) => apiClient.put(`/staff-tasks/${id}`, data),
+    remove: (id: string) => apiClient.delete(`/staff-tasks/${id}`),
+  },
+  attendance: {
+    today: () => apiClient.get('/attendance/today'),
+    month: (month: string) => apiClient.get('/attendance', { params: { month } }),
+    checkIn: () => apiClient.post('/attendance/check-in'),
+    checkOut: () => apiClient.post('/attendance/check-out'),
+    correct: (id: string, data: { inAt?: string; outAt?: string | null; reason: string }) => apiClient.put(`/attendance/${id}`, data),
   },
   automations: {
     switches: () => apiClient.get('/automations/switches'),

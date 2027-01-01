@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, CalendarDays, LayoutDashboard, Menu, Users } from 'lucide-react';
+import { Bell, CalendarDays, LayoutDashboard, Menu, MessagesSquare } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
 const tabs = [
   { href: '/dashboard', label: 'Today', icon: LayoutDashboard },
+  { href: '/enquiries', label: 'Enquiries', icon: MessagesSquare },
   { href: '/appointments', label: 'Bookings', icon: CalendarDays },
-  { href: '/clients', label: 'Clients', icon: Users },
   { href: '/notifications', label: 'Alerts', icon: Bell },
 ] as const;
 

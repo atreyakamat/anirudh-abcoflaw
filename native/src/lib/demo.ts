@@ -2,7 +2,7 @@ import { ApiError, type RequestOptions } from './api';
 import { TRANSITIONS, isOpen } from './flow';
 import { describeMatter, today } from './format';
 import type {
-  Alert, Appointment, AutomationSwitch, AppointmentStatus, AuditEntry, Client, Doc, Faq, Page, Payment, Person, Post, Setting, StaffMember, StaffRole,
+  Alert, Appointment, AppointmentStatus, AttendanceDay, AuditEntry, AutomationSwitch, Client, Doc, EnquiryRecord, Extras, Faq, Page, Payment, Person, Post, Setting, StaffMember, StaffRole, StaffTask,
 } from './types';
 
 /**
@@ -76,6 +76,20 @@ function build() {
   const staff: StaffMember[] = (Object.keys(DEMO_STAFF) as StaffRole[]).map((role) => ({
     ...DEMO_STAFF[role], role, username: role.toLowerCase(), isActive: true,
   }));
+  const enquiry = (n: number, name: string, hours: number, status: EnquiryRecord['status'], message: string, more: Partial<EnquiryRecord> = {}): EnquiryRecord => ({
+    id: `demo-e${n}`, name, email: `${name.split(' ')[0].toLowerCase()}@demo.example`, phone: `90000 0001${n}`, message, source: 'WEBSITE', status, createdAt: ago(hours), activity: [], ...more,
+  });
+  const enquiries = [
+    enquiry(1, 'Nisha Example', 2, 'NEW', 'I am buying a flat in Panaji. Can you check the papers?'),
+    enquiry(2, 'Carlos Example', 27, 'CONTACTED', 'My late father left a house and there is no will.', { source: 'PHONE', followUpOn: day(0), assignedTo: DEMO_STAFF.RECEPTIONIST, activity: [{ id: 'demo-ea1', text: 'Called. Will send the papers.', createdAt: ago(20), user: DEMO_STAFF.RECEPTIONIST }] }),
+    enquiry(3, 'Priya Example', 90, 'CLOSED', 'Do you handle trademark work?', { source: 'REFERRAL' }),
+  ];
+  const extras: Extras = { tasks: false, attendance: false };
+  const tasks: StaffTask[] = [
+    { id: 'demo-t1', title: 'Collect the certified copies', dueOn: day(1), assignedTo: DEMO_STAFF.RECEPTIONIST, createdBy: DEMO_STAFF.LAWYER, createdAt: ago(9) },
+    { id: 'demo-t2', title: 'Read the sale agreement', dueOn: day(0), assignedTo: DEMO_STAFF.LAWYER, createdBy: DEMO_STAFF.LAWYER, createdAt: ago(30) },
+  ];
+  const attendance: AttendanceDay[] = [1, 2].map((back) => ({ id: `demo-at${back}`, day: day(-back), inAt: `${today(-back)}T04:25:00.000Z`, outAt: `${today(-back)}T11:40:00.000Z`, user: DEMO_STAFF.RECEPTIONIST }));
   const automation = (id: string, title: string, description: string, sentCount: number): AutomationSwitch => ({
     id, title, description, enabled: true, missing: null, sentCount, failedCount: 0, lastSentAt: sentCount ? ago(3) : null,
   });
@@ -96,7 +110,7 @@ function build() {
     { id: 'demo-l1', action: 'STATUS_CHANGE', entity: 'APPOINTMENT', createdAt: ago(3), user: DEMO_STAFF.LAWYER },
     { id: 'demo-l2', action: 'CREATE', entity: 'PAYMENT', createdAt: ago(20), user: DEMO_STAFF.RECEPTIONIST },
   ];
-  return { clients, appointments, payments, documents, alerts, posts, faqs, staff, settings, audit, switches };
+  return { clients, appointments, payments, documents, alerts, posts, faqs, staff, settings, audit, switches, enquiries, extras, tasks, attendance };
 }
 
 let db = build();
@@ -327,6 +341,41 @@ function staffSide(path: string, options: RequestOptions, me: Person): unknown {
       return key === 'all' ? db.settings : shared(path);
     case 'audit-logs':
       return page(db.audit);
+    case 'extras':
+      return reads ? db.extras : Object.assign(db.extras, { [key]: body.enabled });
+    case 'enquiries':
+      return enquiriesSide(key, action, options, me);
+    case 'staff-tasks': {
+      if (reads) return db.tasks.filter((t) => Boolean(t.doneAt) === (query.state === 'done') && (query.whose !== 'mine' || t.assignedTo.id === me.id));
+      if (method === 'DELETE') {
+        db.tasks = db.tasks.filter((t) => t.id !== key);
+        return undefined;
+      }
+      const { done, assignedToId, dueOn, ...rest } = body;
+      const fields = {
+        ...rest,
+        ...(dueOn === undefined ? {} : { dueOn: dueOn && `${dueOn}T00:00:00.000Z` }),
+        ...(assignedToId ? { assignedTo: teammate(assignedToId) } : {}),
+        ...(done === undefined ? {} : { doneAt: done ? now() : null }),
+      };
+      if (key) return Object.assign(find(db.tasks, key), fields);
+      const created: StaffTask = { id: id('t'), createdBy: me, createdAt: now(), ...fields };
+      db.tasks.push(created);
+      return created;
+    }
+    case 'attendance': {
+      const mine = db.attendance.find((a) => a.user?.id === me.id && a.day === day(0));
+      if (key === 'today') return { day: mine ?? null };
+      if (reads) return db.attendance.filter((a) => a.day.startsWith(String(query.month)) && (me.role !== 'RECEPTIONIST' || a.user?.id === me.id)).sort((a, b) => b.day.localeCompare(a.day));
+      if (key === 'check-in') {
+        if (mine) fail('You have already checked in today', 409);
+        db.attendance.push({ id: id('at'), day: day(0), inAt: now(), user: me });
+        return undefined;
+      }
+      if (key === 'check-out') return Object.assign(mine ?? fail('Check in first', 409), { outAt: now() });
+      const { reason, ...times } = body;
+      return Object.assign(find(db.attendance, key), times, { correction: `${reason} (${me.firstName} ${me.lastName})` });
+    }
     case 'automations':
       if (key === 'outbox') return page([]);
       if (key === 'switches') {
@@ -351,4 +400,44 @@ function staffSide(path: string, options: RequestOptions, me: Person): unknown {
 export function demoServer(path: string, options: RequestOptions, user: Person | null): unknown {
   const answer = !user ? shared(path) : user.role === 'CLIENT' ? clientSide(path, options, user) : staffSide(path, options, user);
   return answer === undefined ? undefined : JSON.parse(JSON.stringify(answer));
+}
+
+const teammate = (who: string) => Object.values(DEMO_STAFF).find((person) => person.id === who) ?? fail('That person is not on the team');
+
+function enquiriesSide(key: string | undefined, action: string | undefined, { method = 'GET', query = {}, body: raw }: RequestOptions, me: Person): unknown {
+  const body = raw as any;
+  const say = (enquiry: EnquiryRecord, text: string) => void enquiry.activity.push({ id: id('ea'), text, createdAt: now(), user: me });
+  const waits = (e: EnquiryRecord) => e.status === 'NEW' || (e.status === 'CONTACTED' && Boolean(e.followUpOn) && e.followUpOn! <= day(0));
+  if (key === 'team') return Object.values(DEMO_STAFF);
+  if (key === 'waiting') {
+    const items = db.enquiries.filter(waits);
+    return { fresh: items.filter((e) => e.status === 'NEW').length, followUps: items.filter((e) => e.followUpOn).length, items };
+  }
+  if (!key && method === 'GET') return page(db.enquiries.filter((e) => (!query.status || e.status === query.status) && has(`${e.name} ${e.phone} ${e.email} ${e.message}`, query.search)));
+  if (!key) {
+    const created: EnquiryRecord = { id: id('e'), status: 'NEW', createdAt: now(), activity: [], ...body };
+    say(created, 'Added by the office');
+    db.enquiries.unshift(created);
+    return created;
+  }
+  const e = find(db.enquiries, key);
+  if (method === 'GET') return e;
+  if (action === 'activity') {
+    if (e.status === 'NEW') e.status = 'CONTACTED';
+    say(e, body.text);
+    return e;
+  }
+  if (action === 'client') {
+    if (!e.client) {
+      const [firstName, ...rest] = e.name.split(' ');
+      const client: Client = { id: id('c'), firstName, lastName: rest.join(' ') || '-', email: e.email!, phone: e.phone!, createdAt: now() };
+      db.clients.unshift(client);
+      e.client = client;
+      say(e, 'Client record made');
+    }
+    return e;
+  }
+  const { assignedToId, followUpOn, ...rest } = body;
+  if (rest.status && rest.status !== e.status) say(e, `Marked as ${rest.status.toLowerCase()}`);
+  return Object.assign(e, rest, followUpOn === undefined ? {} : { followUpOn: followUpOn && `${followUpOn}T00:00:00.000Z` }, assignedToId === undefined ? {} : { assignedTo: assignedToId && teammate(assignedToId) });
 }

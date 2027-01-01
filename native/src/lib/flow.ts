@@ -1,4 +1,4 @@
-import type { AppointmentStatus, StaffRole } from './types';
+import type { AppointmentStatus, EnquirySource, EnquiryStatus, StaffRole } from './types';
 
 /** Mirrors AppointmentsService.validTransitions in the backend; the server stays the authority (see flow.test.ts). */
 export const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
@@ -78,6 +78,8 @@ export type Ability =
   | 'deletePosts'
   | 'team'
   | 'automations'
+  | 'extras'
+  | 'attendanceOfAll'
   | 'audit'
   | 'settings';
 
@@ -91,9 +93,20 @@ const ABILITIES: Record<Ability, StaffRole[]> = {
   deletePosts: ['ADMIN'],
   team: ['ADMIN'],
   automations: ['ADMIN', 'LAWYER'],
+  extras: ['ADMIN', 'LAWYER'],
+  attendanceOfAll: ['ADMIN', 'LAWYER'],
   audit: ['ADMIN'],
   settings: ['ADMIN'],
 };
 
 export const can = (role: string | undefined, ability: Ability) =>
   ABILITIES[ability].includes(role as StaffRole);
+
+export const ENQUIRY_STATUS: Record<EnquiryStatus, { label: string; tone: Tone }> = {
+  NEW: { label: 'New', tone: 'warn' },
+  CONTACTED: { label: 'Contacted', tone: 'info' },
+  BOOKED: { label: 'Booked', tone: 'good' },
+  CLOSED: { label: 'Closed', tone: 'neutral' },
+};
+
+export const ENQUIRY_SOURCE: Record<EnquirySource, string> = { WEBSITE: 'Website', PHONE: 'Phone call', WHATSAPP: 'WhatsApp', WALK_IN: 'Walk-in', REFERRAL: 'Referral' };

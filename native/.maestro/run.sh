@@ -16,6 +16,10 @@ adb logcat -c
 mkdir -p maestro-output
 status=0
 for flow in native/.maestro/0*.yaml; do
+  if [[ "$flow" == *04-office.yaml ]]; then
+    curl -fsS -o /dev/null http://localhost:3001/api/v1/contact -H 'Content-Type: application/json' \
+      -d '{"name":"Kavita Test","email":"kavita@example.com","phone":"9800000001","message":"Please check my sale deed"}'
+  fi
   maestro test --debug-output maestro-output/debug --test-output-dir maestro-output "$flow" || status=1
 done
 adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > maestro-output/logcat.txt || true
