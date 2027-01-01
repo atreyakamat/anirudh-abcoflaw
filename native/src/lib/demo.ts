@@ -174,6 +174,8 @@ function clientSide(path: string, options: RequestOptions, me: Person): unknown 
   switch (`${options.method ?? 'GET'} ${path}`) {
     case 'GET /portal/me':
       return { ok: true, client: me };
+    case 'POST /portal/delete-account':
+      return { received: true };
     case 'GET /portal/appointments':
       return { ok: true, appointments: [...mine].sort((a, b) => b.preferredDate.localeCompare(a.preferredDate)) };
     case 'GET /portal/documents':

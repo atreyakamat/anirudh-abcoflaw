@@ -7,6 +7,9 @@ import { SwitchesService } from '../switches/switches.service.js';
 import { EnquiriesService } from '../enquiries/enquiries.service.js';
 import { CreateEnquiryDto } from './dto/create-enquiry.dto.js';
 
+/** The website form always has an email address. A client of the app may only have a phone number. */
+type Message = Omit<CreateEnquiryDto, 'email'> & { email?: string };
+
 @Injectable()
 export class ContactService {
   private readonly logger = new Logger(ContactService.name);
@@ -19,7 +22,7 @@ export class ContactService {
   ) {}
 
   /** Keeps a website enquiry in the CRM and tells everyone who handles the front desk. */
-  async createEnquiry({ name, email, phone, message }: CreateEnquiryDto): Promise<{ received: true }> {
+  async createEnquiry({ name, email, phone, message }: Message): Promise<{ received: true }> {
     const recipients = await this.prisma.user.findMany({
       where: { isActive: true, deletedAt: null, role: { in: [UserRole.ADMIN, UserRole.RECEPTIONIST] } },
       select: { id: true },
@@ -38,7 +41,7 @@ export class ContactService {
     return { received: true };
   }
 
-  private async fillInbox(userIds: string[], { enquiryId, name, email, phone, message }: CreateEnquiryDto & { enquiryId: string }): Promise<void> {
+  private async fillInbox(userIds: string[], { enquiryId, name, email, phone, message }: Message & { enquiryId: string }): Promise<void> {
     try {
       await this.prisma.notification.createMany({
         data: userIds.map((userId) => ({
@@ -46,7 +49,7 @@ export class ContactService {
           type: NotificationType.SYSTEM,
           title: `Website enquiry from ${name}`,
           message: `${[email, phone].filter(Boolean).join(' | ')}\n${message}`,
-          data: { kind: 'WEBSITE_ENQUIRY', enquiryId, name, email, phone: phone ?? null },
+          data: { kind: 'WEBSITE_ENQUIRY', enquiryId, name, email: email ?? null, phone: phone ?? null },
         })),
       });
     } catch (problem: any) {

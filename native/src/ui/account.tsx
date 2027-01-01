@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Platform, Switch, View } from 'react-native';
+import { Linking, Platform, Switch, View } from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { turnOffAlerts, turnOnAlerts } from '../lib/alerts';
-import { displayServer } from '../lib/server';
+import { displayServer, PRACTICE, privacyPage } from '../lib/server';
 import { read } from '../lib/storage';
 import { useSession } from '../state/session';
 import { useAsk } from './ask';
@@ -22,6 +22,8 @@ function Toggle({ label, text, value, onChange }: { label: string; text: string;
   );
 }
 
+const CHECKING = Platform.OS === 'ios' ? 'New bookings and changes, whenever your iPhone lets the app check' : 'New bookings and changes, within about 15 minutes';
+
 /** Phone settings and sign-out, the same for staff and clients. */
 export function AccountSettings() {
   const theme = useTheme();
@@ -31,6 +33,7 @@ export function AccountSettings() {
   const [pushOn, setPushOn] = useState(false);
   const [problem, setProblem] = useState('');
   const isStaff = user?.role !== 'CLIENT';
+  const practice = server || PRACTICE;
 
   const showAlerts = async () => {
     const [on, push] = await Promise.all([read<boolean>('phoneAlerts'), read<boolean>('pushOn')]);
@@ -59,13 +62,14 @@ export function AccountSettings() {
       {problem ? <Notice tone="warn" text={problem} /> : null}
       {!isDemo && Platform.OS !== 'web' ? (
         <Card>
-          <Toggle label="Phone alerts" text={isStaff ? (pushOn ? 'New bookings and changes, right away' : 'New bookings and changes, within about 15 minutes') : 'A day before and two hours before a consultation'} value={alertsOn} onChange={(on) => void changeAlerts(on)} />
-          <Toggle label="Lock the app" text="Ask for your fingerprint or screen lock after a minute away" value={lockOn} onChange={(on) => void changeLock(on)} />
+          <Toggle label="Phone alerts" text={isStaff ? (pushOn ? 'New bookings and changes, right away' : CHECKING) : 'A day before and two hours before a consultation'} value={alertsOn} onChange={(on) => void changeAlerts(on)} />
+          <Toggle label="Lock the app" text="Ask for your fingerprint, face or screen lock after a minute away" value={lockOn} onChange={(on) => void changeLock(on)} />
         </Card>
       ) : null}
       <Text variant="small" color={theme.muted}>
         {isDemo ? 'This is the demo. Nothing here is real.' : `Signed in as ${user?.firstName} ${user?.lastName} at ${displayServer(server)}`}
       </Text>
+      {practice ? <Button label="Privacy policy" tone="link" onPress={() => void Linking.openURL(privacyPage(practice))} /> : null}
       <Button label={isDemo ? 'Leave the demo' : 'Sign out'} icon={LogOut} tone="quiet" onPress={() => void leave()} />
     </>
   );

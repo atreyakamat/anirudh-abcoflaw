@@ -26,7 +26,7 @@ export default function PrivacyPage() {
 
       <div className="max-w-3xl mx-auto px-4">
         <div className="bg-white p-8 md:p-12 rounded-3xl border border-slate-200 shadow-xl space-y-8 text-slate-700 text-sm leading-relaxed">
-          <p className="text-xs text-slate-400 font-mono">Last updated: July 30, 2026</p>
+          <p className="text-xs text-slate-400 font-mono">Last updated: January 1, 2027</p>
 
           <div>
             <h2 className="text-lg font-bold font-serif text-slate-900 mb-2">1. Information We Collect</h2>
@@ -53,8 +53,18 @@ export default function PrivacyPage() {
             <p>Information is retained in accordance with professional legal recordkeeping rules and applicable statutory requirements. Clients may contact our office to request access or correction to their administrative contact records.</p>
           </div>
 
+          <div>
+            <h2 className="text-lg font-bold font-serif text-slate-900 mb-2">6. The Phone App</h2>
+            <p>The AB &amp; Co. Legal app shows the same records as this website. It uses your phone number to sign you in and only opens files that you choose. It does not track you, show advertisements, or read your location, contacts or photos. Fingerprint and face checks are done by your phone, and we never receive them.</p>
+          </div>
+
+          <div id="delete">
+            <h2 className="text-lg font-bold font-serif text-slate-900 mb-2">7. Deleting Your Account</h2>
+            <p>In the app, open Account and choose &ldquo;Delete my account&rdquo;. You can also write to <strong>{SITE_CONFIG.contact.email}</strong> from any device. Our office then deletes your contact details, appointments and files, and tells you about any record that the law requires us to keep.</p>
+          </div>
+
           <div className="pt-6 border-t border-slate-200">
-            <h2 className="text-lg font-bold font-serif text-slate-900 mb-2">6. Privacy Enquiries</h2>
+            <h2 className="text-lg font-bold font-serif text-slate-900 mb-2">8. Privacy Enquiries</h2>
             <p>For administrative or privacy questions, please contact our office at <strong>{SITE_CONFIG.contact.email}</strong> or visit our office in Porvorim, North Goa.</p>
           </div>
         </div>

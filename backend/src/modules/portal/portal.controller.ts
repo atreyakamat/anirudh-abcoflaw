@@ -166,6 +166,13 @@ export class PortalController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post('delete-account')
+  async askForDeletion(@CurrentUser() user: { id: string; role: string }) {
+    assertClientRole(user);
+    return this.portalService.askForDeletion(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('summary')
   async summary(@CurrentUser() user: { id: string; role: string }) {
     assertClientRole(user);

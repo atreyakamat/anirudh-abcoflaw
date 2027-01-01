@@ -8,5 +8,6 @@ import { ContactService } from './contact.service.js';
   imports: [PushModule, EnquiriesModule],
   controllers: [ContactController],
   providers: [ContactService],
+  exports: [ContactService],
 })
 export class ContactModule {}

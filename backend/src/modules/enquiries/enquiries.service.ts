@@ -53,7 +53,7 @@ export class EnquiriesService {
     return this.prisma.user.findMany({ where: { isActive: true, deletedAt: null }, select: { ...PERSON.select, role: true }, orderBy: { firstName: 'asc' } });
   }
 
-  receive(data: { name: string; email: string; phone?: string; message: string }) {
+  receive(data: { name: string; email?: string; phone?: string; message: string }) {
     return this.prisma.enquiry.create({ data: { ...data, source: EnquirySource.WEBSITE } });
   }
 

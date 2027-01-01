@@ -1,0 +1,181 @@
+name: App store builds
+
+# Builds the app the way Google Play and the App Store want it. See docs/APP_STORES.md.
+# A pull request proves that both builds work, with a throwaway key. Only a run started by hand, from the Actions tab,
+# uses the practice's own keys, and only such a run sends anything to Apple.
+on:
+  pull_request:
+    paths: ['native/**', '.github/workflows/app-stores.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-stores-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 1
+  # https only, and the practice's address is built in so that nobody has to type it.
+  EXPO_PUBLIC_LAN_HTTP: '0'
+  EXPO_PUBLIC_SERVER: https://abcoflaw.netlify.app
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  android:
+    name: Google Play file
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Install
+        working-directory: native
+        run: npm ci
+
+      - name: Get the signing key
+        env:
+          KEYSTORE: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_KEYSTORE || '' }}
+          PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          FIREBASE: ${{ github.event_name == 'workflow_dispatch' && secrets.GOOGLE_SERVICES_JSON || '' }}
+        run: |
+          key="$RUNNER_TEMP/key"
+          if [ -n "$KEYSTORE" ]; then
+            mkdir "$key"
+            printf '%s' "$KEYSTORE" | base64 -d > "$key/upload.p12"
+            printf '%s' "$PASSWORD" > "$key/password.txt"
+            echo "NAME=ab-co-legal-play" >> "$GITHUB_ENV"
+          else
+            bash native/scripts/make-android-key.sh "$key"
+            echo "NAME=ab-co-legal-play-TEST-KEY" >> "$GITHUB_ENV"
+            echo "::notice::Signed with a throwaway key. Google Play would take it once and never accept an update, so do not upload it."
+          fi
+          if [ -n "$FIREBASE" ]; then
+            printf '%s' "$FIREBASE" > native/google-services.json
+            echo "GOOGLE_SERVICES_JSON=./google-services.json" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build
+        working-directory: native
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          password="$(cat "$RUNNER_TEMP/key/password.txt")"
+          echo "::add-mask::$password"
+          ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/key/upload.p12" \
+            -Pandroid.injected.signing.store.password="$password" \
+            -Pandroid.injected.signing.key.alias=upload \
+            -Pandroid.injected.signing.key.password="$password"
+          mkdir -p ../../out
+          mv app/build/outputs/bundle/release/app-release.aab "../../out/$NAME.aab"
+          mv app/build/outputs/apk/release/app-release.apk "../../out/$NAME.apk"
+
+      - name: Check what Google will check
+        run: |
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/aapt2" dump badging "out/$NAME.apk" | grep -E "^package|targetSdkVersion|uses-permission" | tee badging.txt
+          target="$(sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p" badging.txt)"
+          [ "$target" -ge 36 ] || { echo "Google Play asks for 36 or higher"; exit 1; }
+          "$tools/apksigner" verify --print-certs "out/$NAME.apk" | tee certs.txt
+          grep -q "AB and Co. Legal" certs.txt
+          jarsigner -verify "out/$NAME.aab" | grep -q "jar verified"
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play
+          path: out
+          retention-days: 90
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/key"
+
+  ios:
+    name: iPhone app
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - name: Install
+        working-directory: native
+        run: |
+          npm ci
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+          name="$(basename "$(ls -d *.xcworkspace)" .xcworkspace)"
+          echo "APP=$name" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Build for the simulator
+        working-directory: native/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace "$APP.xcworkspace" -scheme "$APP" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            || { grep -E "error:|BUILD FAILED" build.log | head -40; tail -n 30 build.log; exit 1; }
+
+      - name: Open it on an iPhone and take the store pictures
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.9.0/maestro.zip
+          echo "855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd  $RUNNER_TEMP/maestro.zip" | shasum -a 256 --check
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPhone.*Pro Max"))][-1].udid')"
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$phone" "$(ls -d native/ios/build/Build/Products/Release-iphonesimulator/*.app)"
+          mkdir -p ios-screens
+          "$RUNNER_TEMP/maestro/bin/maestro" --device "$phone" test --debug-output ios-screens/debug --test-output-dir ios-screens native/.maestro/store.yaml \
+            || { xcrun simctl io "$phone" screenshot ios-screens/last-screen.png; exit 1; }
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 1
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screens
+          path: ios-screens
+          retention-days: 90
+
+      - name: Send it to TestFlight
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEY: ${{ secrets.APPLE_API_KEY }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        working-directory: native/ios
+        run: |
+          if [ -z "$KEY" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ] || [ -z "$TEAM" ]; then
+            echo "::notice::Nothing was sent to Apple. Add the four APPLE_ secrets first (docs/APP_STORES.md)."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$KEY" > "$key"
+          signing=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          plutil -create xml1 export.plist
+          plutil -insert method -string app-store-connect export.plist
+          plutil -insert destination -string upload export.plist
+          plutil -insert signingStyle -string automatic export.plist
+          plutil -insert teamID -string "$TEAM" export.plist
+          xcodebuild -workspace "$APP.xcworkspace" -scheme "$APP" -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath app.xcarchive DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "${signing[@]}" archive > archive.log 2>&1 \
+            || { grep -E "error:" archive.log | head -40; exit 1; }
+          xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist export.plist -exportPath export "${signing[@]}"

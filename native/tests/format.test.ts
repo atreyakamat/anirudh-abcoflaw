@@ -1,5 +1,5 @@
 import { clientMessage, clock, describeMatter, friendlyDate, matter, monthCells, rupees, shiftMonth, shortRef, slotsBetween, startsAt, today, whatsAppLink, when } from '../src/lib/format';
-import { parseServer } from '../src/lib/server';
+import { parseServer, practiceAddress, privacyPage } from '../src/lib/server';
 
 describe('dates', () => {
   const lateUtc = Date.parse('2030-01-06T20:00:00Z'); // 1:30 AM on Monday the 7th in Goa
@@ -57,4 +57,10 @@ describe('practice address', () => {
       expect(parseServer(typed)).toHaveProperty('error');
     }
   });
+});
+
+it('knows the practice in a store build, and refuses to build with a bad address', () => {
+  expect(practiceAddress()).toBe('');
+  expect(privacyPage(practiceAddress('https://crm.example.com'))).toBe('https://crm.example.com/privacy');
+  expect(() => practiceAddress('http://crm.example.com')).toThrow('https://');
 });

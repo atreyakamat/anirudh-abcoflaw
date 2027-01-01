@@ -50,6 +50,8 @@ async function checkOfficeAlerts() {
 
 /** Asks the server to ring this phone. False when this build or the server has no Firebase. */
 async function connectPush(): Promise<boolean> {
+  // An iPhone's own address means nothing to Firebase, so iPhones keep checking by themselves.
+  if (Platform.OS === 'ios') return false;
   try {
     const { data } = await Notifications.getDevicePushTokenAsync();
     if (typeof data !== 'string') return false;
@@ -69,7 +71,7 @@ export async function refreshStaffAlerts(): Promise<void> {
   if (!pushOn && !checking) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 });
 }
 
-/** Returns false when the person said no in Android's own dialog. */
+/** Returns false when the person said no in the phone's own dialog. */
 export async function turnOnAlerts(isStaff: boolean): Promise<boolean> {
   if (!supported) return false;
   await Notifications.setNotificationChannelAsync(CHANNEL, {
