@@ -17,7 +17,10 @@ export class NotificationsService {
   ) {}
 
   async findAll(userId: string, pagination: PaginationDto & { type?: NotificationType; unreadOnly?: boolean }): Promise<PaginatedResultDto<Notification>> {
-    const { page = 1, limit = 20, type, unreadOnly } = pagination;
+    // Query values arrive as strings here; Prisma rejects a string for skip/take.
+    const page = Number(pagination.page) || 1;
+    const limit = Number(pagination.limit) || 20;
+    const { type, unreadOnly } = pagination;
     const where: any = { userId };
     if (type) where.type = type;
     if (unreadOnly) where.isRead = false;

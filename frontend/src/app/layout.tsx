@@ -5,6 +5,7 @@ import { QueryProvider } from '@/components/providers/query-provider';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import { Toaster } from 'sonner';
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
+import { SITE_CONFIG } from '@/lib/config/site-config';
 import './globals.css';
 
 const lato = Lato({ 
@@ -68,7 +69,7 @@ const jsonLd = {
     longitude: 73.8267,
   },
   url: 'https://abcoflaw.com',
-  telephone: '+919876543210',
+  telephone: SITE_CONFIG.contact.phone,
   priceRange: '₹₹',
 };
 

@@ -165,15 +165,16 @@ export class AuthController {
     return { user, expiresIn: tokens.expiresIn };
   }
 
+  // Public on purpose: signing out has to work after the short-lived access token has expired.
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Logout and invalidate tokens' })
-  @ApiCookieAuth()
   async logout(
-    @CurrentUser() user: CurrentUserData,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    await this.authService.logout(user.id);
+    await this.authService.revokeRefreshToken(request.cookies?.refresh_token);
 
     response.clearCookie('access_token');
     response.clearCookie('refresh_token');

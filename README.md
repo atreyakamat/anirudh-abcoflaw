@@ -1,6 +1,22 @@
-# Law Practice CRM & Consultation Automation Platform
+# AB & Co. Legal: website, practice CRM and client portal
 
-Enterprise-grade Consultation Management, Client Relationship Management, Website, Blog CMS and Workflow Automation Platform for a single law practice.
+The platform behind AB & Co. Legal, the law practice of Adv. Anirudha Sinai Borkar in Porvorim, Goa. It has four parts on one NestJS API; the first three are one Next.js app:
+
+- **Public website:** practice areas, blog, FAQ, contact form and a three-step consultation booking form.
+- **Staff dashboard:** appointments, clients, documents, payments, calendar, blog, staff accounts and settings. It installs as a phone app (PWA), and `mobile/` wraps it as an Android APK.
+- **Client portal:** clients see their consultations, request a new date and upload documents.
+- **Phone app:** `native/` is a React Native app for staff and clients, with a demo that needs no server. GitHub builds the APK and tries it on an emulator. See [native/README.md](native/README.md).
+
+### Not finished yet
+
+| Area | State |
+|---|---|
+| Hosting | The website is on Netlify. The API and its database have no host yet, so booking, sign-in and the phone app need one first. |
+| Client sign-in | The code goes out on WhatsApp once the firm's Meta account and an approved login template are set. Until then production answers "not available yet". |
+| Messages to clients | Confirmations, changes and reminders are sent on WhatsApp once their templates are set. Staff alerts work without it. See `lawyer-crm-docs/08-Automation/WhatsApp-Cloud-API.md`. |
+| Email and SMS | Not built. |
+| Availability slots | Staff can create them through the API, but no booking form reads them. Office hours and existing bookings decide what is free. |
+| Phone app | Test builds only. A release needs the firm's own signing key. iPhone is not set up. |
 
 ## 🏗️ Architecture
 
@@ -96,7 +112,7 @@ law-practice-crm/
 - **Auth**: Modular auth client (Firebase-ready)
 
 ### Backend
-- **Framework**: NestJS 10+
+- **Framework**: NestJS 11
 - **Language**: TypeScript 5+
 - **Database**: PostgreSQL 16
 - **ORM**: Prisma 5+
@@ -134,6 +150,12 @@ npm run db:seed          # Seed database
 npm run db:reset         # Reset database (dev only)
 ```
 
+### Backups
+```bash
+npm run db:backup        # Full dump, tables and data (needs pg_dump). Holds client records: keep it private.
+npm run db:restore       # Check that the latest backup file contains data
+```
+
 ### Docker
 ```bash
 npm run docker:up        # Start all services
@@ -144,9 +166,10 @@ npm run docker:build     # Build images
 
 ## 🔐 Authentication
 
-### MVP (Static)
-- Single admin user: `admin` / `admin123`
-- JWT-based sessions with refresh token rotation
+### Staff
+- The first admin signs in with `ADMIN_USERNAME` / `ADMIN_PASSWORD` from the environment; other accounts are created on the Staff page
+- In production the API refuses to start while `ADMIN_PASSWORD`, `JWT_SECRET` or `JWT_REFRESH_SECRET` is missing or still an example value
+- JWT-based sessions (15 minutes) with refresh token rotation (7 days)
 - HttpOnly cookies for token storage
 - Role-based access: `RECEPTIONIST`, `LAWYER`, `CLIENT`
 
@@ -208,9 +231,9 @@ Key models:
 ### Code Quality
 ```bash
 # Pre-commit hooks (husky + lint-staged)
-npm run lint        # ESLint (Airbnb + TypeScript)
+npm run lint        # ESLint
 npm run typecheck   # TypeScript strict mode
-npm run test        # Jest (backend) + Vitest (frontend)
+npm run test        # Jest (backend)
 ```
 
 ### Conventional Commits
@@ -235,15 +258,14 @@ npm run db:migrate
 
 ## 🐳 Docker Deployment
 
-### Development
 ```bash
-docker-compose -f docker/docker-compose.dev.yml up -d
+cp backend/.env.example backend/.env   # then set real secrets
+docker compose up -d --build
 ```
 
-### Production
-```bash
-docker-compose -f docker/docker-compose.prod.yml up -d --build
-```
+The API container runs migrations on start. It does **not** load demo data in production; set `SEED_DEMO_DATA=true` only on a throwaway install, because the seed creates accounts with published passwords and replaces every blog post and FAQ.
+
+Servers started with an earlier image already ran that seed. Change the `admin`, `lawyer` and `receptionist` passwords on them.
 
 ### Environment Variables
 Copy `.env.example` to `.env` in each workspace:
@@ -252,27 +274,28 @@ Copy `.env.example` to `.env` in each workspace:
 
 ## 📚 Documentation
 
-- [Architecture](./docs/architecture/)
-- [Database Design](./docs/database/)
-- [API Reference](./docs/api/)
-- [UI/UX Specifications](./docs/uiux/)
+- [Local development](./LOCAL_DEVELOPMENT.md)
+- [Supabase plus our server: setup](./docs/SUPABASE_SETUP.md)
+- [Architecture](./docs/architecture.md)
+- [Secrets and environment variables](./docs/SECRETS.md)
+- [Facts the lawyer must confirm before launch](./PUBLIC_FACT_VERIFICATION.md)
+- [Product and design notes](./lawyer-crm-docs/README.md)
 
 ## 🔒 Security
 
 - Helmet.js for HTTP headers
 - CORS configured for specific origins
-- Rate limiting on auth endpoints
+- Rate limiting per visitor address
 - Input validation on all endpoints
 - Soft deletes (audit trail)
-- Immutable audit logs
 - Secure file uploads (type/size validation)
 
 ## 🧪 Testing
 
-- **Unit**: Jest (backend), Vitest (frontend)
-- **Integration**: Testcontainers (PostgreSQL)
-- **E2E**: Playwright
-- **Visual**: Chromatic/Storybook
+- **Unit and integration:** `npm test` (Jest, backend)
+- **Browser:** `npm run test:e2e` (Playwright). Needs a migrated, seeded database and the API on port 3001; raise `THROTTLE_LIMIT` for it.
+
+Every pull request runs both against a fresh PostgreSQL database, runs the API against a real local Supabase (`scripts/check-supabase.mjs`), and builds and starts the Docker images. A push to `main` also publishes the images to GitHub's container registry, and Netlify deploys the website from it (project `abcoflaw`). The API and database are not hosted anywhere yet; until they are and `BACKEND_URL` is set on Netlify, booking, the contact form and every sign-in fail on the deployed site.
 
 ## 📄 License
 

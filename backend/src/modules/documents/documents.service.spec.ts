@@ -1,5 +1,6 @@
 import { DocumentType } from '@prisma/client';
-import { matchesDeclaredType, resolveInsideUploads } from './documents.service.js';
+import { resolveInsideUploads } from './document-storage.js';
+import { displayName, matchesDeclaredType } from './documents.service.js';
 
 describe('matchesDeclaredType', () => {
   it('accepts real signatures', () => {
@@ -26,5 +27,12 @@ describe('resolveInsideUploads', () => {
     expect(() => resolveInsideUploads('/srv/uploads/../etc/passwd', '/srv/uploads')).toThrow();
     expect(() => resolveInsideUploads('/srv/uploads-evil/x.pdf', '/srv/uploads')).toThrow();
     expect(() => resolveInsideUploads('/etc/passwd', '/srv/uploads')).toThrow();
+  });
+});
+
+describe('displayName', () => {
+  it('decodes percent-encoded names and leaves ordinary ones alone', () => {
+    expect(displayName('Sale%20deed.pdf')).toBe('Sale deed.pdf');
+    expect(displayName('100% final.pdf')).toBe('100% final.pdf');
   });
 });

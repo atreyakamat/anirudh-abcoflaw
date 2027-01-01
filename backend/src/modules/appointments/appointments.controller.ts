@@ -19,7 +19,7 @@ import { UpdateStatusDto } from './dto/update-status.dto.js';
 import { AddNoteDto } from './dto/add-note.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard.js';
-import { UserRole, AppointmentStatus } from '@prisma/client';
+import { UserRole, AppointmentStatus, BookingSource } from '@prisma/client';
 import { PaginationDto, SortableDto, FilterableDto } from '../../common/dto/pagination.dto.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -78,8 +78,22 @@ export class AppointmentsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new appointment (public booking or staff)' })
-  create(@Body() dto: CreateAppointmentDto, @CurrentUser('id') userId?: string) {
-    return this.appointmentsService.create(dto, userId);
+  async create(@Body() dto: CreateAppointmentDto, @CurrentUser('id') userId?: string) {
+    const { id, referenceNumber, preferredDate, preferredTime, status } = await this.appointmentsService.create(dto, userId);
+    // Public endpoint: returning the full record would expose the client file behind any known email address.
+    return { id, referenceNumber, preferredDate, preferredTime, status };
+  }
+
+  @Post('office')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.LAWYER, UserRole.RECEPTIONIST)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Book a consultation on behalf of a client (staff)' })
+  createForClient(@Body() dto: CreateAppointmentDto, @CurrentUser() user: { id: string; role: UserRole }) {
+    // The public route cannot know who is calling; this one records which member of staff took the booking.
+    const source = user.role === UserRole.LAWYER ? BookingSource.LAWYER : BookingSource.RECEPTIONIST;
+    return this.appointmentsService.create({ ...dto, source }, user.id);
   }
 
   @Put(':id')

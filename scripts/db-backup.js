@@ -1,27 +1,42 @@
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 
-console.log('📦 Starting PostgreSQL Database Backup Utility...\n');
-
-const backupDir = path.resolve('backups');
-if (!fs.existsSync(backupDir)) {
-  fs.mkdirSync(backupDir, { recursive: true });
+// Full dump (tables and data) with pg_dump. Contains client records: keep the file private.
+for (const envFile of ['.env', 'backend/.env']) {
+  if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 }
 
+const source = process.env.DIRECT_URL || process.env.DATABASE_URL;
+if (!source) {
+  console.error('❌ Set DIRECT_URL (or DATABASE_URL) in .env before running a backup.');
+  process.exit(1);
+}
+
+// Prisma adds its own query options (schema, pgbouncer), which PostgreSQL tools reject.
+const url = new URL(source);
+url.search = '';
+// Handed over in the environment so the password never shows up in the process list.
+const password = decodeURIComponent(url.password);
+url.password = '';
+
+const backupDir = path.resolve('backups');
+fs.mkdirSync(backupDir, { recursive: true });
 const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
 const backupFile = path.join(backupDir, `db-backup-${timestamp}.sql`);
 
 try {
-  const schemaFile = path.resolve('backend/prisma/schema.prisma');
-
-  console.log(`💾 Executing database schema backup dump to: ${backupFile}`);
-  execSync(`npx prisma db pull --schema="${schemaFile}" --print > "${backupFile}"`, { stdio: 'inherit' });
-
-  console.log('\n--------------------------------------------------------');
-  console.log(`✅ Backup Dump Completed Successfully: ${backupFile}`);
-  console.log('--------------------------------------------------------\n');
+  execFileSync('pg_dump', ['--clean', '--if-exists', '--no-owner', `--file=${backupFile}`, url.toString()], {
+    stdio: 'inherit',
+    env: { ...process.env, PGPASSWORD: password },
+  });
+  console.log(`✅ Backup complete: ${backupFile}`);
 } catch (error) {
-  console.error('❌ Database Backup Failed:', error.message);
+  fs.rmSync(backupFile, { force: true });
+  console.error(
+    error.code === 'ENOENT'
+      ? '❌ pg_dump was not found. Install the PostgreSQL client tools (same major version as the server or newer).'
+      : `❌ Backup failed: ${error.message}`,
+  );
   process.exit(1);
 }

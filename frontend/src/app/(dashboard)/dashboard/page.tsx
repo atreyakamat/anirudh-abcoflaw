@@ -39,7 +39,7 @@ export default function DashboardPage() {
   const activityItems: ActivityItem[] = (stats?.recentActivity || []).map((log) => ({
     id: log.id,
     type: log.entity === 'APPOINTMENT' ? 'APPOINTMENT' : log.entity === 'DOCUMENT' ? 'DOCUMENT' : log.entity === 'PAYMENT' ? 'PAYMENT' : 'SECURITY',
-    title: `${log.user?.firstName || 'System'} ${log.action.toLowerCase()}d ${log.entity.toLowerCase()}`,
+    title: `${log.user?.firstName || 'System'}: ${`${log.action} ${log.entity}`.toLowerCase().replace(/_/g, ' ')}`,
     description: `Entity ID: ${log.entityId || 'N/A'}`,
     timestamp: log.createdAt,
     actor: `${log.user?.firstName || 'System'} ${log.user?.lastName || ''}`.trim(),
@@ -219,8 +219,10 @@ export default function DashboardPage() {
             <div className="p-3 rounded-lg border bg-muted/30 text-xs space-y-1">
               <p className="font-semibold text-foreground">📌 Practice Area Concentration</p>
               <p className="text-muted-foreground leading-relaxed">
-                <span className="font-bold text-foreground">{stats?.practiceInsights?.topPracticeArea || 'Corporate Law'}</span> represents{' '}
-                <span className="font-bold text-primary">{stats?.practiceInsights?.topPracticeShare || 0}%</span> of total consultations in the system.
+                {stats?.practiceInsights?.topPracticeArea ? (
+                  <><span className="font-bold text-foreground">{stats.practiceInsights.topPracticeArea}</span> represents{' '}
+                  <span className="font-bold text-primary">{stats.practiceInsights.topPracticeShare}%</span> of total consultations in the system.</>
+                ) : 'No consultation has a practice area recorded yet.'}
               </p>
             </div>
 

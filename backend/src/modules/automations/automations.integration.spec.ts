@@ -3,6 +3,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ConfigModule } from '@nestjs/config';
 import { AutomationsModule } from './automations.module.js';
 import { AutomationsService } from './automations.service.js';
+import { of, throwError } from 'rxjs';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 
 describe('Single End-to-End Automation Pipeline Integration', () => {
@@ -38,6 +39,8 @@ describe('Single End-to-End Automation Pipeline Integration', () => {
       status: 'PENDING_REVIEW',
     };
 
+    const post = jest.spyOn((service as any).httpService, 'post').mockReturnValue(of({ status: 200 }) as any);
+
     // Execute single proven workflow pipeline: Appointment Created -> n8n Webhook -> Execution Log
     const log = await service.triggerWorkflow('wf-booking-created', testAppointment);
 
@@ -45,10 +48,18 @@ describe('Single End-to-End Automation Pipeline Integration', () => {
     expect(log.status).toBe('SUCCESS');
     expect(log.event).toBe('appointment.created');
     expect(log.durationMs).toBeGreaterThan(0);
+    expect(post).toHaveBeenCalledTimes(1);
 
     const logs = service.getLogs();
     expect(logs.length).toBe(initialLogCount + 1);
     expect(logs[0].id).toBe(log.id);
+  });
+
+  it('reports a test run as failed when n8n cannot be reached', async () => {
+    jest.spyOn((service as any).httpService, 'post').mockReturnValue(throwError(() => new Error('connect ECONNREFUSED')) as any);
+    const log = await service.triggerWorkflow('wf-booking-created');
+    expect(log.status).toBe('FAILURE');
+    expect(log.payloadPreview).toBe('Could not reach n8n');
   });
 
   it('should generate HMAC-SHA256 signature headers for n8n webhook payloads', () => {

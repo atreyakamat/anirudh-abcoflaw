@@ -36,7 +36,7 @@ export default function NotificationsPage() {
             <Bell className="w-5 h-5 text-muted-foreground mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="font-medium text-sm">{n.title}</p>
-              <p className="text-sm text-muted-foreground">{n.message}</p>
+              <p className="text-sm text-muted-foreground whitespace-pre-line break-words">{n.message}</p>
               <p className="text-xs text-muted-foreground mt-1">{formatDateTime(n.createdAt)}</p>
             </div>
             {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2" />}

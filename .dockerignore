@@ -1,4 +1,4 @@
-node_modules
+**/node_modules
 npm-debug.log*
 
 .git
@@ -7,9 +7,9 @@ npm-debug.log*
 .codex
 .agent
 
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
 dist
 build
@@ -22,3 +22,6 @@ backend/uploads
 frontend/.next
 backend/dist
 shared/dist
+
+# The phone app is built on its own, never inside these images
+native

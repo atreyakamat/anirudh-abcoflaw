@@ -191,7 +191,7 @@ export interface DashboardStats {
   sourceCounts: { source: string; count: number }[];
   recentActivity: AuditLog[];
   practiceInsights?: {
-    topPracticeArea: string;
+    topPracticeArea: string | null;
     topPracticeShare: number;
     webConversionRate: number;
     completionRate?: number;

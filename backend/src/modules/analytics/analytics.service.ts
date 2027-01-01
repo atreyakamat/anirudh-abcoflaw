@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { officeDay } from '../../common/utils/office-time.js';
 import { AppointmentStatus, PaymentStatus } from '@prisma/client';
 
 @Injectable()
@@ -7,11 +8,6 @@ export class AnalyticsService {
   constructor(private prisma: PrismaService) {}
 
   async getDashboardStats() {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
     const [
       todayAppointments,
       totalClients,
@@ -22,7 +18,7 @@ export class AnalyticsService {
       allAppointments,
       recentActivity,
     ] = await Promise.all([
-      this.prisma.appointment.count({ where: { preferredDate: { gte: today, lt: tomorrow }, deletedAt: null } }),
+      this.prisma.appointment.count({ where: { preferredDate: { gte: officeDay(), lt: officeDay(1) }, deletedAt: null } }),
       this.prisma.client.count({ where: { deletedAt: null } }),
       this.prisma.payment.aggregate({ where: { status: PaymentStatus.PAID }, _sum: { amount: true } }),
       this.prisma.payment.aggregate({ where: { status: PaymentStatus.PENDING }, _sum: { amount: true }, _count: true }),
@@ -30,7 +26,7 @@ export class AnalyticsService {
       this.prisma.appointment.groupBy({ by: ['source'], _count: true }),
       this.prisma.appointment.findMany({
         where: { deletedAt: null },
-        select: { source: true, status: true, bookedByUserId: true },
+        select: { source: true, status: true, bookedByUserId: true, description: true },
       }),
       this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 20, include: { user: { select: { firstName: true, lastName: true } } } }),
     ]);
@@ -38,6 +34,7 @@ export class AnalyticsService {
     const totalAppointmentsCount = allAppointments.length;
     let webBookingsCount = 0;
     let completedCount = 0;
+    const areaCounts = new Map<string, number>();
 
     for (const apt of allAppointments) {
       if (apt.source === 'WEBSITE' || !apt.bookedByUserId) {
@@ -46,7 +43,12 @@ export class AnalyticsService {
       if (apt.status === AppointmentStatus.COMPLETED) {
         completedCount++;
       }
+      // The booking forms put the chosen practice area in front: "[Family Law] [Mode: IN_PERSON] …".
+      const area = /^\[([^\]:]+)\]/.exec(apt.description)?.[1];
+      if (area) areaCounts.set(area, (areaCounts.get(area) ?? 0) + 1);
     }
+
+    const topArea = [...areaCounts].sort((a, b) => b[1] - a[1])[0];
 
     const webConversionRate = totalAppointmentsCount > 0
       ? Math.round((webBookingsCount / totalAppointmentsCount) * 100)
@@ -64,7 +66,8 @@ export class AnalyticsService {
       statusCounts: statusCounts.map((s) => ({ status: s.status, count: s._count })),
       sourceCounts: sourceCounts.map((s) => ({ source: s.source, count: s._count })),
       practiceInsights: {
-        topPracticeArea: 'Corporate & Commercial Practice',
+        topPracticeArea: topArea?.[0] ?? null,
+        topPracticeShare: topArea ? Math.round((topArea[1] / totalAppointmentsCount) * 100) : 0,
         webConversionRate,
         completionRate,
         totalAppointmentsCount,

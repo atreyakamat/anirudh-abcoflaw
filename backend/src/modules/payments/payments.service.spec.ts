@@ -72,7 +72,7 @@ describe('PaymentsService', () => {
         status: PaymentStatus.PAID,
         referenceNumber: 'REF123',
       };
-      mockPrismaService.appointment.findUnique.mockResolvedValue({ id: 'a1' });
+      mockPrismaService.appointment.findUnique.mockResolvedValue({ id: 'a1', clientId: 'c1' });
       mockPrismaService.payment.create.mockResolvedValue({ id: 'p1', ...dto });
 
       const result = await service.create(dto as any);
@@ -87,6 +87,15 @@ describe('PaymentsService', () => {
         service.create({ appointmentId: 'invalid', clientId: 'c1', amount: 100, method: PaymentMethod.CASH } as any),
       ).rejects.toThrow(BadRequestException);
     });
+  });
+
+  it('dates a paid payment, files it under the client of the consultation, and refuses a different client', async () => {
+    mockPrismaService.appointment.findUnique.mockResolvedValue({ id: 'a1', clientId: 'c1' });
+    await service.create({ appointmentId: 'a1', amount: 2500, method: PaymentMethod.CASH, status: PaymentStatus.PAID });
+    expect(mockPrismaService.payment.create.mock.calls[0][0].data).toMatchObject({ clientId: 'c1', paidAt: expect.any(Date) });
+    await expect(
+      service.create({ appointmentId: 'a1', clientId: 'c2', amount: 1, method: PaymentMethod.CASH }),
+    ).rejects.toThrow('different client');
   });
 
   describe('getTotalRevenue', () => {

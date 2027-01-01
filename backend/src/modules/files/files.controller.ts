@@ -1,8 +1,13 @@
-import { Controller, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Controller, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { UserRole } from '@prisma/client';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { Roles, RolesGuard } from '../../common/guards/roles.guard.js';
 import { FilesService } from './files.service.js';
 
 @Controller('files')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.LAWYER, UserRole.RECEPTIONIST)
 export class FilesController {
   constructor(private readonly filesService: FilesService) {}
 

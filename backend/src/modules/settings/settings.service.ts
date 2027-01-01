@@ -41,12 +41,13 @@ export class SettingsService {
   async set(
     key: string,
     value: any,
-    category = 'general',
-    isPublic = false,
+    category?: string,
+    isPublic?: boolean,
     userId?: string,
   ): Promise<Setting> {
     const setting = await this.prisma.setting.upsert({
       where: { key },
+      // Prisma skips undefined fields, so saving a value alone keeps its category and visibility.
       update: {
         value,
         category,
@@ -56,8 +57,8 @@ export class SettingsService {
       create: {
         key,
         value,
-        category,
-        isPublic,
+        category: category ?? 'general',
+        isPublic: isPublic ?? false,
         updatedByUserId: userId,
       },
     });

@@ -113,6 +113,15 @@ export class AuthService {
     });
   }
 
+  /** Ends the one session that owns this refresh token. */
+  async revokeRefreshToken(token?: string): Promise<void> {
+    if (!token) return;
+    await this.prisma.refreshToken.updateMany({
+      where: { token, isRevoked: false },
+      data: { isRevoked: true, revokedAt: new Date() },
+    });
+  }
+
   async refreshTokens(
     refreshToken: string,
   ): Promise<{ tokens: AuthTokens; user: AuthUser }> {

@@ -1,22 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'crypto';
-import { mkdir, writeFile } from 'fs/promises';
-import path from 'path';
+import { DocumentsService } from '../documents/documents.service.js';
 
 @Injectable()
 export class FilesService {
+  constructor(private readonly documents: DocumentsService) {}
+
+  /** Same checks and the same private storage as every other upload. */
   async saveUpload(file: Express.Multer.File) {
-    const uploadDir = path.resolve(process.cwd(), 'uploads');
-    await mkdir(uploadDir, { recursive: true });
-    const storageName = `${randomUUID()}-${file.originalname}`;
-    const storagePath = path.join(uploadDir, storageName);
-    await writeFile(storagePath, file.buffer);
-    return {
-      fileName: storageName,
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      fileSize: file.size,
-      storagePath,
-    };
+    const { id, fileName, originalName, mimeType, fileSize } = await this.documents.upload(file);
+    return { id, fileName, originalName, mimeType, fileSize };
   }
 }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api/client';
+import { getStatusLabel } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,8 +38,8 @@ export default function PortalDashboard() {
         api.portal.summary().catch(() => null),
         api.portal.documents().catch(() => null),
       ]);
-      if (sumRes?.data) setSummary(sumRes.data);
-      if (docRes?.data?.documents) setDocuments(docRes.data.documents);
+      if (sumRes?.data?.data) setSummary(sumRes.data.data);
+      if (docRes?.data?.data?.documents) setDocuments(docRes.data.data.documents);
     } catch (err) {
       console.error('Failed to load portal data:', err);
     } finally {
@@ -56,18 +57,11 @@ export default function PortalDashboard() {
 
     setUploading(true);
     try {
-      await api.portal.uploadDocument({
-        originalName: uploadFile.name,
-        fileName: `${Date.now()}_${uploadFile.name}`,
-        filePath: `/uploads/${uploadFile.name}`,
-        fileSize: uploadFile.size,
-        mimeType: uploadFile.type || 'application/pdf',
-        documentType: uploadFile.name.endsWith('.pdf') ? 'PDF' : 'DOCX',
-      });
+      await api.portal.uploadDocument(uploadFile);
       setUploadFile(null);
       await loadData();
-    } catch {
-      alert('Upload failed. Please try again.');
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Upload failed. Please try again.');
     } finally {
       setUploading(false);
     }
@@ -86,8 +80,8 @@ export default function PortalDashboard() {
       });
       setRescheduleAppt(null);
       await loadData();
-    } catch {
-      alert('Reschedule request failed.');
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Reschedule request failed.');
     }
   };
 
@@ -100,8 +94,7 @@ export default function PortalDashboard() {
   }
 
   const client = summary?.client;
-  const appointments = client?.appointments || [];
-  const payments = summary?.payments || [];
+  const appointments = summary?.appointments || [];
   const latestAppt = appointments[0];
 
   return (
@@ -124,7 +117,6 @@ export default function PortalDashboard() {
       {/* Matter Stage Tracker Timeline */}
       <ClientTimeline
         currentStatus={latestAppt?.status || 'PENDING_REVIEW'}
-        hasLawyer={Boolean(latestAppt?.bookedByUserId)}
         hasDocuments={documents.length > 0}
       />
 
@@ -160,7 +152,7 @@ export default function PortalDashboard() {
             <CreditCard className="h-4 w-4 text-amber-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{payments.length}</div>
+            <div className="text-2xl font-bold">{summary?.paymentCount || 0}</div>
             <p className="text-xs text-muted-foreground mt-1">Invoices & Receipts</p>
           </CardContent>
         </Card>
@@ -192,7 +184,7 @@ export default function PortalDashboard() {
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-sm">{appt.description}</span>
                       <Badge variant="outline" className="capitalize text-xs">
-                        {appt.status.replace('_', ' ')}
+                        {getStatusLabel(appt.status)}
                       </Badge>
                     </div>
                     <div className="text-xs text-muted-foreground flex items-center gap-3">

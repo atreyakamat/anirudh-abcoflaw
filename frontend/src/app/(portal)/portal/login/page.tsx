@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,6 +12,7 @@ import { Scale, Phone, KeyRound, ArrowRight, CheckCircle2, ShieldCheck } from 'l
 
 export default function PortalLoginPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -30,7 +32,7 @@ export default function PortalLoginPage() {
     setLoading(true);
     try {
       const res = await api.portal.sendOtp(phone, email || undefined);
-      setDevOtp(res.data?.devOtp || '123456');
+      setDevOtp(res.data?.data?.devOtp ?? null);
       setStep('otp');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to send OTP. Please try again.');
@@ -49,11 +51,10 @@ export default function PortalLoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await api.portal.verifyOtp(phone, otp);
-      if (res.data?.ok) {
-        localStorage.setItem('auth_token', res.data.token);
-        router.push('/portal');
-      }
+      // The session arrives as an httpOnly cookie; nothing is kept where page scripts can read it.
+      await api.portal.verifyOtp(phone, otp);
+      queryClient.clear();
+      router.push('/portal');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Invalid or expired OTP code.');
     } finally {

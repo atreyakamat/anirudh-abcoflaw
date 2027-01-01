@@ -147,6 +147,7 @@ model User {
   settings         Setting[]
   availabilitySlots AvailabilitySlot[]
   refreshTokens    RefreshToken[]
+  pushDevices      PushDevice[]
 
   // Indexes
   @@index([email])
@@ -726,4 +727,27 @@ model AutomationEvent {
 
   @@index([status, nextAttemptAt])
   @@index([eventType])
+}
+
+// On/off switches for what the practice's software does by itself, with a running count of how it went
+model Automation {
+  id          String    @id // Stable key, see modules/switches
+  enabled     Boolean   @default(true)
+  sentCount   Int       @default(0)
+  failedCount Int       @default(0)
+  lastSentAt  DateTime?
+  lastError   String?
+  updatedAt   DateTime  @updatedAt
+}
+
+// A staff phone that asked for alerts. The token only lets Firebase reach that phone.
+model PushDevice {
+  token     String   @id
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

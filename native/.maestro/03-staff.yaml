@@ -1,0 +1,86 @@
+appId: com.abcoflaw.app
+name: The desk sends the client's request on and the lawyer confirms it
+---
+- launchApp:
+    stopApp: false
+- tapOn: 'I work at the practice'
+- tapOn:
+    id: 'Username or email'
+- inputText: 'receptionist'
+- tapOn:
+    id: 'Password'
+- inputText: 'wrong-password'
+- hideKeyboard
+- tapOn: 'Sign in'
+- extendedWaitUntil:
+    visible: 'That username or password is not right'
+    timeout: 15000
+- tapOn:
+    id: 'Password'
+- eraseText: 20
+- inputText: 'receptionist123'
+- hideKeyboard
+- tapOn: 'Sign in'
+- extendedWaitUntil:
+    visible: 'Hello, Priya'
+    timeout: 20000
+- takeScreenshot: 09-desk-today
+- tapOn: 'Turn on alerts'
+- extendedWaitUntil:
+    notVisible: 'Turn on alerts'
+    timeout: 15000
+- tapOn: 'Alerts.*'
+- assertVisible: 'New consultation request'
+- takeScreenshot: 10-desk-alerts
+- tapOn:
+    text: 'Open'
+    index: 0
+- extendedWaitUntil:
+    visible: 'Emulator test booking'
+    timeout: 15000
+- tapOn: 'Send to the lawyer'
+- extendedWaitUntil:
+    visible: 'Awaiting lawyer'
+    timeout: 15000
+- takeScreenshot: 11-desk-sent-on
+- back
+- tapOn: 'More.*'
+- assertNotVisible: 'Staff accounts'
+- scrollUntilVisible:
+    element: 'Sign out'
+- tapOn: 'Sign out'
+- tapOn:
+    text: 'Sign out'
+    below: 'Sign out\?'
+- tapOn: 'I work at the practice'
+- tapOn:
+    id: 'Username or email'
+- inputText: 'lawyer'
+- tapOn:
+    id: 'Password'
+- inputText: 'lawyer123'
+- hideKeyboard
+- tapOn: 'Sign in'
+- extendedWaitUntil:
+    visible: 'Hello, Anirudh'
+    timeout: 20000
+- tapOn: 'Bookings.*'
+- tapOn:
+    id: 'Find a consultation'
+- inputText: 'Emulator'
+- hideKeyboard
+- tapOn: 'Rahul Gupta'
+- extendedWaitUntil:
+    visible: 'Emulator test booking'
+    timeout: 15000
+- tapOn: 'Confirm'
+- extendedWaitUntil:
+    visible: 'Mark as upcoming'
+    timeout: 15000
+- takeScreenshot: 12-lawyer-confirmed
+# The session has to survive the phone closing the app.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hello, Anirudh'
+    timeout: 30000

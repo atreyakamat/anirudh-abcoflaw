@@ -48,10 +48,10 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
         category: 'APPOINTMENTS',
         triggerEvent: 'appointment.created',
         status: 'ACTIVE',
-        successCount: 42,
+        successCount: 0,
         failureCount: 0,
-        lastRunAt: new Date(Date.now() - 15 * 60000).toISOString(),
-        avgDurationMs: 140,
+        lastRunAt: null,
+        avgDurationMs: 0,
         n8nWorkflowId: 'appointment-created',
         webhookPath: '/webhook/appointment-created',
       },
@@ -64,10 +64,10 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
         category: 'APPOINTMENTS',
         triggerEvent: 'appointment.confirmed',
         status: 'ACTIVE',
-        successCount: 38,
-        failureCount: 1,
-        lastRunAt: new Date(Date.now() - 45 * 60000).toISOString(),
-        avgDurationMs: 210,
+        successCount: 0,
+        failureCount: 0,
+        lastRunAt: null,
+        avgDurationMs: 0,
         n8nWorkflowId: 'appointment-confirmed',
         webhookPath: '/webhook/appointment-confirmed',
       },
@@ -80,10 +80,10 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
         category: 'APPOINTMENTS',
         triggerEvent: 'appointment.reminder',
         status: 'ACTIVE',
-        successCount: 112,
-        failureCount: 2,
-        lastRunAt: new Date(Date.now() - 120 * 60000).toISOString(),
-        avgDurationMs: 95,
+        successCount: 0,
+        failureCount: 0,
+        lastRunAt: null,
+        avgDurationMs: 0,
         n8nWorkflowId: 'appointment-reminder',
         webhookPath: '/webhook/appointment-reminder',
       },
@@ -171,8 +171,13 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
   // Transactional Outbox Dispatcher with Backoff, HMAC & Idempotency
   // ---------------------------------------------------------------------------
 
+  /** n8n is an extra for calendar sync or AI. Without its address nothing is queued for it and nothing is sent. */
+  get isConnected(): boolean {
+    return Boolean(this.configService.get<string>('N8N_WEBHOOK_URL'));
+  }
+
   async processOutbox(): Promise<void> {
-    if (this.isProcessing) return;
+    if (this.isProcessing || !this.isConnected) return;
     this.isProcessing = true;
 
     try {
@@ -190,7 +195,7 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      const n8nBaseUrl = this.configService.get<string>('N8N_WEBHOOK_URL') || 'http://localhost:5678/webhook/appointment-created';
+      const n8nBaseUrl = this.configService.getOrThrow<string>('N8N_WEBHOOK_URL');
       const webhookSecret = this.configService.get<string>('N8N_WEBHOOK_SECRET', 'dev-webhook-secret');
 
       for (const event of pendingEvents) {
@@ -303,15 +308,42 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
     const wf = this.workflows.get(id);
     if (!wf) throw new Error('Workflow not found');
 
-    const startTime = Date.now();
-    const payload = testPayload || {
+    const body = JSON.stringify({
+      ...testPayload,
       event: wf.triggerEvent,
+      test: true,
       timestamp: new Date().toISOString(),
       source: 'MANUAL_DASHBOARD_TRIGGER',
-    };
+    });
+    const url = this.configService.get<string>('N8N_WEBHOOK_URL') || 'http://localhost:5678/webhook/appointment-created';
+    const secret = this.configService.get<string>('N8N_WEBHOOK_SECRET', 'dev-webhook-secret');
+    const startTime = Date.now();
 
-    const duration = Date.now() - startTime + 50;
-    wf.successCount += 1;
+    let responseCode = 0;
+    let succeeded = false;
+    let detail = body.slice(0, 120);
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(url, body, {
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Event-Id': `test_${crypto.randomUUID()}`,
+            'X-Webhook-Signature': crypto.createHmac('sha256', secret).update(body).digest('hex'),
+            'X-Webhook-Timestamp': new Date().toISOString(),
+          },
+          timeout: 5000,
+        }),
+      );
+      responseCode = response.status;
+      succeeded = true;
+    } catch (error: any) {
+      responseCode = error?.response?.status ?? 0;
+      detail = responseCode ? `n8n answered with an error (${responseCode})` : 'Could not reach n8n';
+      this.logger.warn(`Test run of ${id} failed: ${detail}`);
+    }
+
+    if (succeeded) wf.successCount += 1;
+    else wf.failureCount += 1;
     wf.lastRunAt = new Date().toISOString();
 
     const newLog: AutomationLog = {
@@ -319,11 +351,11 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
       workflowId: wf.id,
       workflowName: wf.name,
       event: wf.triggerEvent,
-      status: 'SUCCESS',
-      durationMs: duration,
-      responseCode: 200,
+      status: succeeded ? 'SUCCESS' : 'FAILURE',
+      durationMs: Math.max(1, Date.now() - startTime),
+      responseCode,
       timestamp: new Date().toISOString(),
-      payloadPreview: JSON.stringify(payload).slice(0, 120),
+      payloadPreview: detail,
     };
 
     this.logs.unshift(newLog);
