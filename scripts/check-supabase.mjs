@@ -5,6 +5,7 @@
 // It writes test records, so it refuses any Supabase that is not on this computer.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { openSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { PrismaClient } from '@prisma/client';
@@ -35,7 +36,7 @@ if (AS_FUNCTION) {
   await new Promise((resolve) => farAway.listen(54999, '127.0.0.1', resolve));
   Object.assign(address, { hostname: '127.0.0.1', port: '54999' });
   for (const [name, value] of [['pgbouncer', 'true'], ['connection_limit', '5'], ['connect_timeout', '15']]) address.searchParams.set(name, value);
-  Object.assign(serverEnv, { DATABASE_URL: address.href, ADMIN_PASSWORD: 'ci-only-admin-password' });
+  Object.assign(serverEnv, { DATABASE_URL: address.href, ADMIN_PASSWORD: randomUUID() });
 }
 
 let server;
@@ -62,8 +63,10 @@ async function call(path, { token, method = 'GET', body, headers = {} } = {}) {
   const json = response.headers.get('content-type')?.includes('json') ? await response.json() : null;
   return { status: response.status, data: json?.data, response };
 }
+// The demo accounts that the seed makes.
+const demoAccount = (username) => ({ username, password: `${username}123` });
 const signIn = async (username) => {
-  const { data } = await call('/auth/mobile/login', { method: 'POST', body: { username, password: `${username}123` } });
+  const { data } = await call('/auth/mobile/login', { method: 'POST', body: demoAccount(username) });
   assert.ok(data?.accessToken, `${username} could not sign in`);
   return data.accessToken;
 };
@@ -171,7 +174,7 @@ try {
       preview = await call('/health').catch(() => undefined);
     }
     assert.equal(preview?.data?.services.database, 'down', 'a preview should start without the database');
-    assert.equal((await call('/auth/mobile/login', { method: 'POST', body: { username: 'admin', password: 'admin123' } })).status, 503);
+    assert.equal((await call('/auth/mobile/login', { method: 'POST', body: demoAccount('admin') })).status, 503);
     passed('a preview starts, and never reaches the records');
   }
 } finally {
