@@ -7,6 +7,8 @@
 
 [functions]
   directory = "netlify/functions"
+  # Keeps the packages as they are. NestJS loads some by name, which does not survive being merged into one file.
+  node_bundler = "nft"
 
 # Prisma and bcrypt load these files by name while running, so the bundler cannot see that they are needed.
 [functions.api]
