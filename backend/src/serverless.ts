@@ -34,6 +34,12 @@ async function boot(isPreview: boolean): Promise<Running> {
   // Loaded after the settings are in place, because some files read them as they load.
   const { createApp } = await import('./create-app.js');
   const app = await createApp();
+  if (isPreview) {
+    // Proves that the database engine was packed: it has to get as far as finding nobody at the address (P1001).
+    const { PrismaService } = await import('./prisma/prisma.service.js');
+    const problem = await app.get(PrismaService, { strict: false }).$connect().then(() => null, (error) => error);
+    if (problem?.errorCode !== 'P1001') throw new Error(`the database engine did not load: ${problem?.message}`);
+  }
   const server = await app.listen(0, '127.0.0.1');
   return { app, port: (server.address() as AddressInfo).port };
 }
