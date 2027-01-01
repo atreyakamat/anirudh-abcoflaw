@@ -1,0 +1,92 @@
+appId: com.abcoflaw.app
+name: The lawyer works a website enquiry, then switches on tasks and attendance
+---
+# run.sh has just sent the message from "Kavita Test" the way the website's contact form does.
+- extendedWaitUntil:
+    visible: 'Hello, Anirudh'
+    timeout: 30000
+- tapOn: 'Enquiries.*'
+- extendedWaitUntil:
+    visible: 'Kavita Test'
+    timeout: 15000
+- takeScreenshot: 13-enquiries
+- tapOn: 'Kavita Test'
+- extendedWaitUntil:
+    visible: 'Please check my sale deed'
+    timeout: 15000
+- assertVisible: 'Book a consultation'
+- takeScreenshot: 14-enquiry
+- scrollUntilVisible:
+    element:
+      id: 'Write what you did'
+- tapOn:
+    id: 'Write what you did'
+- inputText: 'Asked for the papers'
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Add'
+- tapOn: 'Add'
+- scrollUntilVisible:
+    element: 'Contacted'
+    direction: UP
+- scrollUntilVisible:
+    element: 'Asked for the papers'
+- takeScreenshot: 15-enquiry-worked
+- back
+# Both extras are off until someone who runs the practice switches them on.
+- tapOn: 'More.*'
+- assertVisible: 'Payments'
+- assertNotVisible: 'Tasks'
+- assertNotVisible: 'Attendance'
+- scrollUntilVisible:
+    element: 'Extras'
+- tapOn: 'Extras'
+- tapOn:
+    text: 'Staff tasks'
+    rightOf: 'Staff tasks'
+- extendedWaitUntil:
+    visible:
+      text: 'Staff tasks'
+      checked: true
+    timeout: 15000
+- tapOn:
+    text: 'Attendance'
+    rightOf: 'Attendance'
+- extendedWaitUntil:
+    visible:
+      text: 'Attendance'
+      checked: true
+    timeout: 15000
+- takeScreenshot: 16-extras
+- back
+- scrollUntilVisible:
+    element: 'Tasks'
+    direction: UP
+- tapOn: 'Tasks'
+- tapOn: 'Add a task'
+- tapOn:
+    id: 'What needs doing'
+- inputText: 'Collect the deed'
+- hideKeyboard
+- tapOn: 'Save the task'
+- extendedWaitUntil:
+    visible: 'Collect the deed'
+    timeout: 15000
+- takeScreenshot: 17-tasks
+- tapOn:
+    text: 'Done'
+    below: 'Mine'
+- extendedWaitUntil:
+    visible: 'No open tasks'
+    timeout: 15000
+- back
+- tapOn: 'Attendance'
+- tapOn: 'Check in'
+- extendedWaitUntil:
+    visible: 'You checked in at.*'
+    timeout: 15000
+- takeScreenshot: 18-attendance
+- tapOn: 'Check out'
+- extendedWaitUntil:
+    visible: 'You worked.*'
+    timeout: 15000
