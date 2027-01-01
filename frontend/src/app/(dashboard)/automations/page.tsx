@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api/client';
+import { ExtraSwitches } from '@/components/automations/extra-switches';
 import { AutomationSwitches } from '@/components/automations/automation-switches';
 import { Card } from '@/components/ui/card';
 import {
@@ -133,6 +134,8 @@ export default function AutomationsPage() {
       </div>
 
       <AutomationSwitches />
+
+      <ExtraSwitches />
 
       <div>
         <h2 className="text-lg font-semibold">Extra workflows (n8n)</h2>

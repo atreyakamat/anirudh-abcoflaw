@@ -105,6 +105,12 @@ function Navigation() {
           <Stack.Screen name="staff/team" options={{ title: 'Staff accounts' }} />
           <Stack.Screen name="staff/team/[id]" options={{ title: 'Staff account' }} />
           <Stack.Screen name="staff/automations" options={{ title: 'Automations' }} />
+          <Stack.Screen name="staff/enquiry/new" options={{ title: 'New enquiry' }} />
+          <Stack.Screen name="staff/enquiry/[id]" options={{ title: 'Enquiry' }} />
+          <Stack.Screen name="staff/tasks" options={{ title: 'Tasks' }} />
+          <Stack.Screen name="staff/task/[id]" options={{ title: 'Task' }} />
+          <Stack.Screen name="staff/attendance" options={{ title: 'Attendance' }} />
+          <Stack.Screen name="staff/extras" options={{ title: 'Extras' }} />
           <Stack.Screen name="staff/audit" options={{ title: 'Activity log' }} />
           <Stack.Screen name="staff/office" options={{ title: 'Office settings' }} />
         </Stack.Protected>

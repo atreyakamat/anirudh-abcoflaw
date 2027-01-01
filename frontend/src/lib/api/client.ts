@@ -216,6 +216,33 @@ export const api = {
   contact: {
     send: (data: { name: string; email: string; phone?: string; message: string }) => apiClient.post('/contact', data),
   },
+  enquiries: {
+    list: (params?: { status?: string; search?: string; page?: number; limit?: number }) => apiClient.get('/enquiries', { params }),
+    waiting: () => apiClient.get('/enquiries/waiting'),
+    team: () => apiClient.get('/enquiries/team'),
+    get: (id: string) => apiClient.get(`/enquiries/${id}`),
+    create: (data: { name: string; phone?: string; email?: string; message: string; source: string }) => apiClient.post('/enquiries', data),
+    update: (id: string, data: Record<string, unknown>) => apiClient.put(`/enquiries/${id}`, data),
+    addActivity: (id: string, text: string) => apiClient.post(`/enquiries/${id}/activity`, { text }),
+    toClient: (id: string) => apiClient.post(`/enquiries/${id}/client`),
+  },
+  extras: {
+    list: () => apiClient.get('/extras'),
+    set: (id: string, enabled: boolean) => apiClient.put(`/extras/${id}`, { enabled }),
+  },
+  staffTasks: {
+    list: (params: { whose: 'mine' | 'all'; state: 'open' | 'done' }) => apiClient.get('/staff-tasks', { params }),
+    create: (data: { title: string; dueOn?: string; assignedToId: string }) => apiClient.post('/staff-tasks', data),
+    update: (id: string, data: { done?: boolean }) => apiClient.put(`/staff-tasks/${id}`, data),
+    remove: (id: string) => apiClient.delete(`/staff-tasks/${id}`),
+  },
+  attendance: {
+    today: () => apiClient.get('/attendance/today'),
+    month: (month: string) => apiClient.get('/attendance', { params: { month } }),
+    checkIn: () => apiClient.post('/attendance/check-in'),
+    checkOut: () => apiClient.post('/attendance/check-out'),
+    correct: (id: string, data: { inAt?: string; outAt?: string | null; reason: string }) => apiClient.put(`/attendance/${id}`, data),
+  },
   automations: {
     switches: () => apiClient.get('/automations/switches'),
     setSwitch: (id: string, enabled: boolean) => apiClient.put(`/automations/switches/${id}`, { enabled }),

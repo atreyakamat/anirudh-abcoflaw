@@ -2,22 +2,26 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useExtras, type Extras } from '@/lib/extras';
 import { useAuth } from '@/lib/auth/auth-context';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard, CalendarDays, Users, FileText, HelpCircle,
   CreditCard, Bell, BarChart3, ClipboardList, Settings, LogOut,
-  Scale, X, Bot, FolderOpen, UserCog,
+  Scale, X, Bot, FolderOpen, UserCog, MessagesSquare, ListChecks, Clock,
 } from 'lucide-react';
 
 type Role = 'ADMIN' | 'LAWYER' | 'RECEPTIONIST';
 const ALL: Role[] = ['ADMIN', 'LAWYER', 'RECEPTIONIST'];
 
-const navItems: { href: string; label: string; icon: typeof LayoutDashboard; roles: Role[] }[] = [
+const navItems: { href: string; label: string; icon: typeof LayoutDashboard; roles: Role[]; extra?: keyof Extras }[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ALL },
+  { href: '/enquiries', label: 'Enquiries', icon: MessagesSquare, roles: ALL },
   { href: '/appointments', label: 'Appointments', icon: CalendarDays, roles: ALL },
   { href: '/calendar', label: 'Calendar', icon: CalendarDays, roles: ALL },
   { href: '/clients', label: 'Clients', icon: Users, roles: ALL },
+  { href: '/tasks', label: 'Tasks', icon: ListChecks, roles: ALL, extra: 'tasks' },
+  { href: '/attendance', label: 'Attendance', icon: Clock, roles: ALL, extra: 'attendance' },
   { href: '/documents', label: 'Documents', icon: FolderOpen, roles: ALL },
   { href: '/payments', label: 'Payments', icon: CreditCard, roles: ALL },
   { href: '/notifications', label: 'Notifications', icon: Bell, roles: ALL },
@@ -38,6 +42,7 @@ interface SidebarProps {
 export function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
   const { logout, user } = useAuth();
+  const { data: extras } = useExtras();
 
   return (
     <>
@@ -59,7 +64,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           </div>
 
           <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-            {navItems.filter((item) => !user || item.roles.includes(user.role)).map((item) => {
+            {navItems.filter((item) => (!user || item.roles.includes(user.role)) && (!item.extra || extras?.[item.extra])).map((item) => {
               const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
               return (
                 <Link

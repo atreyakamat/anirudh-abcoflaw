@@ -203,6 +203,10 @@ Key models:
 - Blog with SEO, categories, tags
 - Dark/Light mode
 
+### CRM extras
+- Enquiries: website messages, calls and walk-ins, with status, follow-up day, history and one step to a client record
+- Staff tasks and attendance (times only), off until the lawyer or admin adds them
+
 ### Receptionist Dashboard
 - Appointment management (CRUD + status workflow)
 - Client management with timeline

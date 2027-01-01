@@ -23,6 +23,10 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
 import { ContactModule } from './modules/contact/contact.module.js';
 import { ClientUpdatesModule } from './modules/client-updates/client-updates.module.js';
 import { SwitchesModule } from './modules/switches/switches.module.js';
+import { EnquiriesModule } from './modules/enquiries/enquiries.module.js';
+import { ExtrasModule } from './modules/extras/extras.module.js';
+import { StaffTasksModule } from './modules/staff-tasks/staff-tasks.module.js';
+import { AttendanceModule } from './modules/attendance/attendance.module.js';
 import { PrivateNotesInterceptor } from './common/interceptors/private-notes.interceptor.js';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { PortalModule } from './modules/portal/portal.module.js';
@@ -83,6 +87,10 @@ import { HealthModule } from './health/health.module.js';
     ContactModule,
     ClientUpdatesModule,
     SwitchesModule,
+    ExtrasModule,
+    EnquiriesModule,
+    StaffTasksModule,
+    AttendanceModule,
     AutomationsModule,
     HealthModule,
   ],
