@@ -99,7 +99,7 @@ export async function handle(request: Request, context: FunctionContext = {}): P
 
   const isPreview = Boolean(context.deploy?.context && context.deploy.context !== 'production');
   if (isPreview) {
-    if (!running) usePreviewSettings();
+    if (running === undefined) usePreviewSettings();
     if (!new URL(request.url).pathname.includes('/health')) return notReady('This is a preview. It is not connected to the office.');
   } else if (missingSettings(process.env).length > 0) {
     console.error(`The office system is not connected. Set ${missingSettings(process.env).join(', ')} in Netlify.`);
