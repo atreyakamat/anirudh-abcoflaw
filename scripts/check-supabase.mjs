@@ -115,7 +115,7 @@ try {
   }
   passed(`all ${tables.length} tables refuse the public key`);
 
-  const booking = (await call('/appointments', { token: desk, method: 'POST', body: { clientId: client.id, description: 'Made-up consultation for a test', preferredDate: '2050-03-15', preferredTime: '10:00' } })).data;
+  const booking = (await call('/appointments', { token: desk, method: 'POST', body: { clientId: client.id, description: 'Made-up consultation for a test', preferredDate: '2050-03-15', preferredTime: AS_FUNCTION ? '11:00' : '10:00' } })).data;
   const note = await call(`/appointments/${booking.id}/notes`, { token: lawyer, method: 'POST', body: { content: 'PRIVATE-NOTE' } });
   assert.equal(note.status, 201, 'the lawyer could not add a note');
   const seenBy = async (token, path) => JSON.stringify((await call(path, { token })).data);

@@ -1,12 +1,16 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { getAuth, DecodedIdToken } from 'firebase-admin/auth';
 import * as fs from 'fs';
 import * as path from 'path';
 
+const GOOGLE_KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+
 @Injectable()
 export class FirebaseService implements OnModuleInit {
+  private projectId?: string;
+  private keys?: ReturnType<typeof import('jose').createRemoteJWKSet>;
+
   constructor(private configService: ConfigService) {}
 
   onModuleInit() {
@@ -39,6 +43,7 @@ export class FirebaseService implements OnModuleInit {
       return;
     }
 
+    this.projectId = projectId;
     if (getApps().length === 0) {
       initializeApp({
         credential: cert({
@@ -50,10 +55,20 @@ export class FirebaseService implements OnModuleInit {
     }
   }
 
-  async verifyIdToken(token: string): Promise<DecodedIdToken> {
-    if (getApps().length === 0) {
-      throw new Error('Firebase Admin not initialized');
-    }
-    return getAuth().verifyIdToken(token);
+  /**
+   * Checks a Google sign-in the way Firebase documents it for servers without its own auth package, which cannot be
+   * loaded in a Netlify function. Accounts here are found by email, so only an email that Google has verified counts.
+   */
+  async verifyIdToken(token: string): Promise<{ email: string; name?: string }> {
+    if (!this.projectId) throw new Error('Firebase Admin not initialized');
+    const { createRemoteJWKSet, jwtVerify } = await import('jose');
+    this.keys ??= createRemoteJWKSet(new URL(GOOGLE_KEYS));
+    const { payload } = await jwtVerify(token, this.keys, {
+      algorithms: ['RS256'],
+      audience: this.projectId,
+      issuer: `https://securetoken.google.com/${this.projectId}`,
+    });
+    if (!payload.sub || typeof payload.email !== 'string' || payload.email_verified !== true) throw new Error('The sign-in has no verified email');
+    return { email: payload.email, name: typeof payload.name === 'string' ? payload.name : undefined };
   }
 }
