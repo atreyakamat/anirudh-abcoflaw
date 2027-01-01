@@ -43,7 +43,7 @@ let server;
 async function start() {
   const log = openSync('api.log', 'a');
   const [file, cwd] = AS_FUNCTION ? ['scripts/serve-function.mjs', '.'] : ['dist/main.js', 'backend'];
-  server = spawn('node', [file], { cwd, env: serverEnv, stdio: ['ignore', log, log] });
+  server = spawn(process.execPath, [file], { cwd, env: serverEnv, stdio: ['ignore', log, log] });
   for (let tries = 0; tries < 60; tries += 1) {
     if ((await fetch(`${API}/health/ready`, { signal: AbortSignal.timeout(20_000) }).catch(() => null))?.ok) return;
     await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -167,7 +167,7 @@ try {
 
     await stop();
     serverEnv.CONTEXT = 'deploy-preview';
-    server = spawn('node', ['scripts/serve-function.mjs'], { env: serverEnv, stdio: 'ignore' });
+    server = spawn(process.execPath, ['scripts/serve-function.mjs'], { env: serverEnv, stdio: 'ignore' });
     let preview;
     for (let tries = 0; tries < 30 && !preview; tries += 1) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
