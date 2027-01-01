@@ -161,6 +161,18 @@ try {
     }
     assert.equal(await (await fetch('http://localhost:3001/run-due-work')).text(), 'done');
     passed('the work that Netlify runs on a schedule finishes');
+
+    await stop();
+    serverEnv.CONTEXT = 'deploy-preview';
+    server = spawn('node', ['scripts/serve-function.mjs'], { env: serverEnv, stdio: 'ignore' });
+    let preview;
+    for (let tries = 0; tries < 30 && !preview; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      preview = await call('/health').catch(() => undefined);
+    }
+    assert.equal(preview?.data?.services.database, 'down', 'a preview should start without the database');
+    assert.equal((await call('/auth/mobile/login', { method: 'POST', body: { username: 'admin', password: 'admin123' } })).status, 503);
+    passed('a preview starts, and never reaches the records');
   }
 } finally {
   farAway?.close();

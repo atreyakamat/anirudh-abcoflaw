@@ -21,16 +21,16 @@ interface Running {
 // One API per function instance, started by its first request and kept while the instance lives.
 let running: Promise<Running> | undefined;
 
-function start(): Promise<Running> {
-  running ??= boot().catch((error) => {
+function start(isPreview = false): Promise<Running> {
+  running ??= boot(isPreview).catch((error) => {
     running = undefined;
     throw error;
   });
   return running;
 }
 
-async function boot(): Promise<Running> {
-  fillHostedSettings(process.env);
+async function boot(isPreview: boolean): Promise<Running> {
+  if (!isPreview) fillHostedSettings(process.env);
   // Loaded after the settings are in place, because some files read them as they load.
   const { createApp } = await import('./create-app.js');
   const app = await createApp();
@@ -100,7 +100,7 @@ export async function handle(request: Request, context: FunctionContext = {}): P
 
   let port: number;
   try {
-    ({ port } = await start());
+    ({ port } = await start(isPreview));
   } catch (error: any) {
     console.error(`The API could not start: ${error.message}`, error.stack);
     // A preview holds nothing private, so it can say what went wrong. Visitors to the real site are only told to wait.
