@@ -12,6 +12,8 @@ sleep 25
 printf '%%PDF-1.4\n%%%%EOF\n' > /tmp/emulator-test.pdf
 adb push /tmp/emulator-test.pdf /sdcard/Download/ >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/emulator-test.pdf >/dev/null
+# Large enough to still hold the first start when a later one fails.
+adb logcat -G 16M
 adb logcat -c
 mkdir -p maestro-output
 status=0
@@ -20,7 +22,12 @@ for flow in native/.maestro/0*.yaml native/.maestro/store.yaml; do
     curl -fsS -o /dev/null http://localhost:3001/api/v1/contact -H 'Content-Type: application/json' \
       -d '{"name":"Kavita Test","email":"kavita@example.com","phone":"9800000001","message":"Please check my sale deed"}'
   fi
-  maestro test --debug-output maestro-output/debug --test-output-dir maestro-output "$flow" || status=1
+  maestro test --debug-output maestro-output/debug --test-output-dir maestro-output "$flow" || {
+    status=1
+    echo "In front when $flow stopped:"
+    adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" | head -3 || true
+    adb logcat -d -t 400 ActivityManager:I ActivityTaskManager:I AndroidRuntime:E ReactNativeJS:V '*:S' | tail -n 25 || true
+  }
 done
 # Google Play refuses pictures more than twice as tall as they are wide.
 mkdir -p maestro-output/google-play

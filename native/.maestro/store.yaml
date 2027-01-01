@@ -2,6 +2,7 @@ appId: com.abcoflaw.app
 name: Pictures for the app stores, from the made-up practice
 ---
 # Runs on an iPhone simulator too. There a row is read as one piece, so names are matched inside longer text.
+# A tab is read as "Enquiries, tab, 2 of 5" there, and the Today screen has a heading that starts with the same word.
 - launchApp:
     clearState: true
 - extendedWaitUntil:
@@ -14,12 +15,12 @@ name: Pictures for the app stores, from the made-up practice
     visible: "Today's consultations"
     timeout: 20000
 - takeScreenshot: store-2-today
-- tapOn: 'Enquiries.*'
+- tapOn: 'Enquiries(,.*)?'
 - extendedWaitUntil:
     visible: 'Add an enquiry'
     timeout: 20000
 - takeScreenshot: store-3-enquiries
-- tapOn: 'Clients.*'
+- tapOn: 'Clients(,.*)?'
 - extendedWaitUntil:
     visible: '.*Meera Example.*'
     timeout: 20000

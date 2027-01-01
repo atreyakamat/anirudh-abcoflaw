@@ -5,7 +5,11 @@ name: The lawyer works a website enquiry, then switches on tasks and attendance
 - extendedWaitUntil:
     visible: 'Hello, Anirudh'
     timeout: 30000
-- tapOn: 'Enquiries.*'
+# The Today screen lists her too, under a heading that starts with the same word.
+- tapOn: 'Enquiries(,.*)?'
+- extendedWaitUntil:
+    visible: 'Add an enquiry'
+    timeout: 15000
 - extendedWaitUntil:
     visible: 'Kavita Test'
     timeout: 15000

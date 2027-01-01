@@ -41,7 +41,7 @@ jobs:
           cache: gradle
       - name: Install
         working-directory: native
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Get the signing key
         env:
@@ -115,10 +115,10 @@ jobs:
       - name: Install
         working-directory: native
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npx expo prebuild --platform ios --no-install
           cd ios && pod install
-          name="$(basename "$(ls -d *.xcworkspace)" .xcworkspace)"
+          name="$(basename "$(ls -d ./*.xcworkspace)" .xcworkspace)"
           echo "APP=$name" >> "$GITHUB_ENV"
           xcodebuild -version
 
@@ -132,7 +132,7 @@ jobs:
 
       - name: Open it on an iPhone and take the store pictures
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.9.0/maestro.zip
+          curl --proto '=https' -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.9.0/maestro.zip
           echo "855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd  $RUNNER_TEMP/maestro.zip" | shasum -a 256 --check
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPhone.*Pro Max"))][-1].udid')"
@@ -142,7 +142,12 @@ jobs:
           xcrun simctl install "$phone" "$(ls -d native/ios/build/Build/Products/Release-iphonesimulator/*.app)"
           mkdir -p ios-screens
           "$RUNNER_TEMP/maestro/bin/maestro" --device "$phone" test --debug-output ios-screens/debug --test-output-dir ios-screens native/.maestro/store.yaml \
-            || { xcrun simctl io "$phone" screenshot ios-screens/last-screen.png; exit 1; }
+            || {
+              xcrun simctl io "$phone" screenshot ios-screens/last-screen.png
+              echo "What was on the screen when it stopped:"
+              "$RUNNER_TEMP/maestro/bin/maestro" --device "$phone" hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText)" : "[^"]+"' | sort -u | head -80
+              exit 1
+            }
         env:
           MAESTRO_CLI_NO_ANALYTICS: 1
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000

@@ -33,6 +33,7 @@ export function AccountSettings() {
   const [pushOn, setPushOn] = useState(false);
   const [problem, setProblem] = useState('');
   const isStaff = user?.role !== 'CLIENT';
+  const staffAlerts = pushOn ? 'New bookings and changes, right away' : CHECKING;
   const practice = server || PRACTICE;
 
   const showAlerts = async () => {
@@ -62,7 +63,7 @@ export function AccountSettings() {
       {problem ? <Notice tone="warn" text={problem} /> : null}
       {!isDemo && Platform.OS !== 'web' ? (
         <Card>
-          <Toggle label="Phone alerts" text={isStaff ? (pushOn ? 'New bookings and changes, right away' : CHECKING) : 'A day before and two hours before a consultation'} value={alertsOn} onChange={(on) => void changeAlerts(on)} />
+          <Toggle label="Phone alerts" text={isStaff ? staffAlerts : 'A day before and two hours before a consultation'} value={alertsOn} onChange={(on) => void changeAlerts(on)} />
           <Toggle label="Lock the app" text="Ask for your fingerprint, face or screen lock after a minute away" value={lockOn} onChange={(on) => void changeLock(on)} />
         </Card>
       ) : null}

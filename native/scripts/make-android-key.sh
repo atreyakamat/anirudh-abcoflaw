@@ -7,7 +7,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 folder="${1:-$HOME/abcoflaw-android-key}"
-if [ -e "$folder" ]; then
+if [[ -e "$folder" ]]; then
   echo "There is already something at $folder. Keep that key: every update has to be signed with the same one." >&2
   exit 1
 fi
