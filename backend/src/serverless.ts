@@ -89,7 +89,8 @@ export async function handle(request: Request, context: FunctionContext = {}): P
   process.env.HOSTED_FUNCTION = 'true';
   process.env.NODE_ENV = 'production';
 
-  if (context.deploy?.context && context.deploy.context !== 'production') {
+  const isPreview = Boolean(context.deploy?.context && context.deploy.context !== 'production');
+  if (isPreview) {
     usePreviewSettings();
     if (!new URL(request.url).pathname.includes('/health')) return notReady('This is a preview. It is not connected to the office.');
   } else if (missingSettings(process.env).length > 0) {
@@ -102,7 +103,8 @@ export async function handle(request: Request, context: FunctionContext = {}): P
     ({ port } = await start());
   } catch (error: any) {
     console.error(`The API could not start: ${error.message}`, error.stack);
-    return notReady('The office system is not available right now. Please try again in a moment.');
+    // A preview holds nothing private, so it can say what went wrong. Visitors to the real site are only told to wait.
+    return notReady(isPreview ? `The API could not start: ${error.message}` : 'The office system is not available right now. Please try again in a moment.');
   }
 
   const answer = await forward(port, request, Buffer.from(await request.arrayBuffer()), context.ip);
